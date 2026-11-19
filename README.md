@@ -6,7 +6,7 @@ Next.js App Router, React, TypeScript, Tailwind and existing shadcn Base UI comp
 `npm install`, then `npm run dev`. Open http://localhost:3000. `npm run lint`, `npx tsc --noEmit`, and `npm run build` validate the app.
 
 ## Current behavior
-Without Supabase variables, sign in offers an explicitly labeled demo. Sample data is isolated in src/lib/demo.ts. Forms, editing, filters, pagination, dashboard metrics, business settings, invitation drafts, profile and CSV/XLSX imports/exports persist in IndexedDB. Demo role selection is a preview, not authentication. No email is delivered and no spreadsheet is connected.
+Supabase must be configured for authentication and workspace access. LeadSync caches authenticated workspace data in IndexedDB for reconnect sync.
 
 Sale value sums total_amount; collected revenue sums amount_paid. Customer counts deduplicate phone within a business and customer type in the selected period. A person can appear in both new and recurring categories. Currency totals are never combined across currencies. Date filters are inclusive calendar dates; entry defaults use business timezone. Businesses default to GHS (Ghana cedi); the platform owner can change any tenant's currency in Manage business.
 
@@ -14,7 +14,7 @@ Sale value sums total_amount; collected revenue sums amount_paid. Customer count
 
 There is one sign-in page (`/`) and one password reset page (`/reset-password`), shared by both products. Authentication is a single Supabase user pool; membership decides where you land. After sign in the app resolves `public.platform_admins`, `public.business_members` and `public.hms_members` for that user: a platform owner or business member opens the LeadSync workspace, a clinic-only account is sent to `/hms`, and an account with no assignment is told to ask an administrator. Someone who holds both sees a product link in the sidebar of each workspace. There is no sign-up: accounts and memberships are provisioned by SQL or the service role.
 
-Password fields have a show/hide control. Once signed in, the account menu in the sidebar (LeadSync and Clinic / HMS) offers **Change details** (display name, under Settings), **Change password**, and **Sign out**. A password change calls `auth.updateUser` for the signed-in account and keeps the current session; demo accounts have no password to change.
+Password fields have a show/hide control. Once signed in, the account menu in the sidebar (LeadSync and Clinic / HMS) offers **Change details** (display name, under Settings), **Change password**, and **Sign out**. A password change calls `auth.updateUser` for the signed-in account and keeps the current session.
 
 The sign-in card is `src/components/ui/clean-minimal-sign-in.tsx` (`SignIn2`), rendered by `src/components/features/auth.tsx`. It is email and password only: there is no social or third-party sign-in, and the form validates locally (`noValidate`) so messages are consistent. The same card style is used on `/reset-password`.
 

@@ -22,7 +22,8 @@ export async function fetchStore(userId:string):Promise<{store:Store;role:Role|n
 export async function sendEntry(entry:Entry){
  if(!backend)throw Error("Server is not connected; record remains on this device");
  const {data:{user}}=await backend.auth.getUser();if(!user)throw Error("Sign in again to sync your records");
- const common={id:entry.id,business_id:entry.business_id,customer_name:entry.customer_name,phone:entry.phone,created_by:entry.created_by === "demo" ? user.id : entry.created_by};
+ const createdBy=!entry.created_by||entry.created_by==="demo"?user.id:entry.created_by;
+ const common={id:entry.id,business_id:entry.business_id,customer_name:entry.customer_name,phone:entry.phone,created_by:createdBy};
  const payload: Record<string, unknown>=entry.kind==="lead"?{...common,lead_date:entry.date,source:entry.source,status:entry.status,notes:entry.notes}:{...common,purchase_date:entry.date,product_or_service:entry.product_or_service,customer_type:entry.customer_type,total_amount:entry.total_amount,amount_paid:entry.amount_paid,payment_status:entry.status,payment_method:entry.payment_method};
  const {error}=await backend.from(entry.kind==="lead"?"leads":"sales").upsert(payload,{onConflict:"id"});if(error)throw error;
 }

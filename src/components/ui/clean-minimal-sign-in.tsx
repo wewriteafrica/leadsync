@@ -124,6 +124,7 @@ export function SignIn2({
             {recover ? (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
                   setLocalError("");
                   onBackToSignIn?.();
@@ -135,6 +136,7 @@ export function SignIn2({
             ) : (
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
                   setLocalError("");
                   onForgotPassword?.();
