@@ -11,6 +11,7 @@ import {Card,CardHeader,CardTitle,CardDescription,CardContent} from "@/component
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from "@/components/ui/table";
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {Choice} from "./fields";
+import {InviteAdministrator} from "./invite-administrator";
 import {toast} from "sonner";
 
 const blank=(module:Module="leadsync"):Business=>({id:crypto.randomUUID(),name:"",currency:"GHS",timezone:"UTC",module});
@@ -19,6 +20,7 @@ const sum=(list:Entry[],field:"total_amount"|"amount_paid")=>list.reduce((n,e)=>
 
 export function Platform({store,entries,commit}:{store:Store;entries:Entry[];commit:(s:Store)=>Promise<void>}){
  const [editing,setEditing]=useState<Business|null>(null),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [inviting,setInviting]=useState<Business|null>(null);
  const existing=(b:Business)=>store.businesses.some(x=>x.id===b.id);
  const open=(b:Business)=>{setError("");setConfirm(false);setEditing(b)};
 
@@ -88,9 +90,11 @@ export function Platform({store,entries,commit}:{store:Store;entries:Entry[];com
     <Choice label="Timezone" value={editing.timezone} options={["UTC","America/New_York","America/Chicago","Europe/London","Africa/Lagos","Africa/Accra","Asia/Dubai","Asia/Kolkata"]} onChange={timezone=>setEditing({...editing,timezone})}/>
     <Choice label="Product" value={editing.module} options={[{value:"leadsync",label:"LeadSync (default)"},{value:"hms",label:"Clinic / HMS"}]} onChange={v=>setEditing({...editing,module:v as Module})}/>
     <p className="caption-5">{editing.module==="hms"?"The tenant opens Clinic / HMS; its clinic workspace is created automatically.":"The tenant opens the default LeadSync workspace."}</p>
+    {existing(editing)&&<Button type="button" variant="outline" disabled={busy} onClick={()=>{setInviting(store.businesses.find(b=>b.id===editing.id)!);setEditing(null)}}>Invite administrator</Button>}
     <Button type="submit" disabled={busy}>{busy?"Saving…":"Save business"}</Button>
     {existing(editing)&&<Button type="button" variant="destructive" disabled={busy} onClick={()=>confirm?void remove(editing):setConfirm(true)}><Trash/>{confirm?"Confirm delete":"Delete business"}</Button>}
    </form>
   </DialogContent></Dialog>}
+  {inviting&&<InviteAdministrator tenant={inviting} onClose={()=>setInviting(null)}/>}
  </>;
 }
