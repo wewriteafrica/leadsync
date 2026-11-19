@@ -16,6 +16,8 @@ There is one sign-in page (`/`) and one password reset page (`/reset-password`),
 
 Password fields have a show/hide control. Once signed in, the account menu in the sidebar (LeadSync and Clinic / HMS) offers **Change details** (display name, under Settings), **Change password**, and **Sign out**. A password change calls `auth.updateUser` for the signed-in account and keeps the current session; demo accounts have no password to change.
 
+The sign-in card is `src/components/ui/clean-minimal-sign-in.tsx` (`SignIn2`), rendered by `src/components/features/auth.tsx`. It is email and password only: there is no social or third-party sign-in, and the form validates locally (`noValidate`) so messages are consistent. The same card style is used on `/reset-password`.
+
 ## Backend connection
 Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local using the existing .env.example (legacy NEXT_PUBLIC_SUPABASE_ANON_KEY still works). Never place a service role key in public variables. Existing tables and RLS are used directly by the authenticated Supabase client. Password sign in, recovery, record reads, edits and reconnect sync are implemented but not verified against a deployed project. Configure the /reset-password redirect in Supabase Auth.
 
