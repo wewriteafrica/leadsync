@@ -1,20 +1,17 @@
 "use client";
-import Image from "next/image";
 import {useState} from 'react';
-import {Input} from '@/components/ui/input';
-import {Label} from '@/components/ui/label';
-import {Button} from '@/components/ui/button';
 import {Choice} from '@/components/features/fields';
 import {Field,Modal,FormActions,ErrorMessage,errorText} from './shared';
+import {PhotoField} from './photo-field';
 import {uid,clinicDay,cedis,patientSchema,type Patient,type ClinicState,type Command} from '@/lib/hms/domain';
 export function PatientForm({patient,state,save,onClose,onSaved}:{patient?:Patient;state:ClinicState;save:(c:Command)=>Promise<void>;onClose:()=>void;onSaved:(id:string)=>void}){
  const [v,set]=useState({id:patient?.id??uid(),name:patient?.name??'',dob:patient?.dob??'',phone:patient?.phone??'',address:patient?.address??'',kinName:patient?.kinName??'',kinPhone:patient?.kinPhone??'',ghanaCard:patient?.ghanaCard??'',photo:patient?.photo??'',whatsapp:patient?.whatsapp??'',whatsappPhone:patient?.whatsappPhone??'',nhisNumber:patient?.nhisNumber??'',nhisExpiry:patient?.nhisExpiry??'',nhisStatus:patient?.nhisStatus??'unknown',insurerId:patient?.insurerId??'',insuranceNumber:patient?.insuranceNumber??'',insuranceExpiry:patient?.insuranceExpiry??'',chargeFolder:false});
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
- const change=(key:keyof typeof v,value:string|boolean)=>set({...v,[key]:value});
+ const change=(key:keyof typeof v,value:string|boolean)=>set(previous=>({...previous,[key]:value}));
  const field=(key:keyof typeof v,label:string,type='text',required=false)=><Field key={key} name={key} label={label} type={type} required={required} max={key==='dob'?clinicDay():undefined} value={String(v[key])} onChange={value=>change(key,value)}/>;
  return <Modal title={patient?'Edit patient':'Register patient'} description="Register once. Reuse this patient record for every appointment and visit." onClose={onClose}><form className="stack" onSubmit={async e=>{e.preventDefault();setError('');try{const data=patientSchema.parse(v);setBusy(true);await save({id:uid(),type:'patient.save',data});onSaved(v.id);}catch(e){setError(errorText(e))}finally{setBusy(false)}}}>
  <h3 className="title-3">Patient details</h3><div className="form-grid">{field('name','Full name','text',true)}{field('dob','Date of birth','date',true)}{field('phone','Phone number','tel',true)}{field('ghanaCard','Ghana Card number')}</div>{field('address','Address','text',true)}<p className="caption-5">Ghana Card format: GHA-123456789-0. Leave blank if unavailable.</p>
- <div className="field"><Label htmlFor="patient-photo">Patient photo (optional, up to 200 KB)</Label><Input id="patient-photo" type="file" accept="image/png,image/jpeg,image/webp" onChange={async e=>{const f=e.target.files?.[0];if(!f)return;if(f.size>200000||!['image/png','image/jpeg','image/webp'].includes(f.type)){setError('Choose a PNG, JPEG or WebP photo smaller than 200 KB.');e.target.value='';return;}try{const url=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=reject;reader.readAsDataURL(f)});change('photo',url);setError('')}catch{setError('The photo could not be read.')}}}/>{v.photo&&<><Image unoptimized width={96} height={96} src={v.photo} alt="Patient photo preview" className="h-24 w-24 rounded-lg object-cover"/><Button type="button" variant="outline" onClick={()=>change('photo','')}>Remove photo</Button></>}</div>
+ <PhotoField value={v.photo} onChange={url=>change('photo',url)} onError={setError}/>
  <h3 className="title-3">Next of kin</h3><div className="form-grid">{field('kinName','Full name','text',true)}{field('kinPhone','Phone number','tel',true)}</div>
  <fieldset className="stack"><legend className="title-3">May we send appointment reminders and clinic updates on WhatsApp?</legend><div className="actions wrap">{['yes','no'].map(answer=><label className="check" key={answer}><input type="radio" name="whatsapp-consent" value={answer} checked={v.whatsapp===answer} onChange={()=>change('whatsapp',answer)} required/>{answer==='yes'?'Yes, I agree':'No'}</label>)}</div>{v.whatsapp==='yes'&&field('whatsappPhone','WhatsApp number (leave blank to use phone)','tel')}<p className="caption-5">Consent is timestamped and can be withdrawn here. Messaging is not connected.</p></fieldset>
  <h3 className="title-3">NHIS</h3><div className="form-grid">{field('nhisNumber','Membership number')}{field('nhisExpiry','Expiry date','date')}<Choice label="Recorded membership status" value={v.nhisStatus} options={['unknown','active','expired']} onChange={x=>change('nhisStatus',x)}/></div><p className="caption-5">These are recorded details, not an NHIS eligibility verification.</p>

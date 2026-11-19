@@ -5,6 +5,7 @@ import {useState} from "react";
 import {backend} from "@/lib/backend";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
+import {PasswordInput} from "@/components/ui/password-input";
 import {Label} from "@/components/ui/label";
 import {Card,CardHeader,CardTitle,CardDescription,CardContent} from "@/components/ui/card";
 
@@ -41,7 +42,7 @@ export function Auth({onDemo,onSignedIn}:{onDemo:(account:DemoAccount)=>void;onS
     else onSignedIn();
    }}>
     <div className="field"><Label htmlFor="email">Email address</Label><Input id="email" name="email" type="email" autoComplete="email" required/></div>
-    {!recover&&<div className="field"><Label htmlFor="password">Password</Label><Input id="password" name="password" type="password" autoComplete="current-password" required/></div>}
+    {!recover&&<div className="field"><Label htmlFor="password">Password</Label><PasswordInput id="password" name="password" type="password" autoComplete="current-password" required/></div>}
     {message&&<p role="status">{message}</p>}
     <Button disabled={busy} type="submit">{busy?"Please wait…":recover?"Send recovery email":"Sign in"}</Button>
     <Button type="button" variant="ghost" onClick={()=>{setRecover(!recover);setMessage("")}}>{recover?"Back to sign in":"Forgot password?"}</Button>

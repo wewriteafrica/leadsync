@@ -13,7 +13,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@
 import {Choice} from "./fields";
 import {toast} from "sonner";
 
-const blank=(module:Module="leadsync"):Business=>({id:crypto.randomUUID(),name:"",currency:"USD",timezone:"UTC",module});
+const blank=(module:Module="leadsync"):Business=>({id:crypto.randomUUID(),name:"",currency:"GHS",timezone:"UTC",module});
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 const sum=(list:Entry[],field:"total_amount"|"amount_paid")=>list.reduce((n,e)=>n+e[field],0);
 
@@ -84,7 +84,7 @@ export function Platform({store,entries,commit}:{store:Store;entries:Entry[];com
    <form className="stack" onSubmit={async e=>{e.preventDefault();setBusy(true);setError("");try{await save(editing);toast.success("Business saved");setEditing(null);}catch(x){setError(errorText(x))}finally{setBusy(false)}}}>
     <Label htmlFor="tenant-name">Business name</Label>
     <Input id="tenant-name" required value={editing.name} onChange={e=>setEditing({...editing,name:e.target.value})}/>
-    <Choice label="Currency" value={editing.currency} options={["USD","GBP","EUR","GHS","NGN","INR","AED"]} onChange={currency=>setEditing({...editing,currency})}/>
+    <Choice label="Currency" value={editing.currency} options={["GHS","USD","GBP","EUR","NGN","INR","AED"]} onChange={currency=>setEditing({...editing,currency})}/>
     <Choice label="Timezone" value={editing.timezone} options={["UTC","America/New_York","America/Chicago","Europe/London","Africa/Lagos","Africa/Accra","Asia/Dubai","Asia/Kolkata"]} onChange={timezone=>setEditing({...editing,timezone})}/>
     <Choice label="Product" value={editing.module} options={[{value:"leadsync",label:"LeadSync (default)"},{value:"hms",label:"Clinic / HMS"}]} onChange={v=>setEditing({...editing,module:v as Module})}/>
     <p className="caption-5">{editing.module==="hms"?"The tenant opens Clinic / HMS; its clinic workspace is created automatically.":"The tenant opens the default LeadSync workspace."}</p>

@@ -11,7 +11,7 @@ create table public.businesses (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   timezone text not null default 'UTC',
-  currency char(3) not null default 'USD',
+  currency char(3) not null default 'GHS',
   created_at timestamptz not null default now()
 );
 
@@ -373,4 +373,11 @@ from (values
   ('public.hms_workspaces'), ('public.hms_members')
 ) as t(name)
 order by t.name;
+
+-- ============================================================================
+-- 202611190001_ghana_cedis.sql
+-- ============================================================================
+alter table public.businesses alter column currency set default 'GHS';
+
+update public.businesses set currency = 'GHS' where currency is null;
 

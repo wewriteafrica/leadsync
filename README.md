@@ -8,11 +8,13 @@ Next.js App Router, React, TypeScript, Tailwind and existing shadcn Base UI comp
 ## Current behavior
 Without Supabase variables, sign in offers an explicitly labeled demo. Sample data is isolated in src/lib/demo.ts. Forms, editing, filters, pagination, dashboard metrics, business settings, invitation drafts, profile and CSV/XLSX imports/exports persist in IndexedDB. Demo role selection is a preview, not authentication. No email is delivered and no spreadsheet is connected.
 
-Sale value sums total_amount; collected revenue sums amount_paid. Customer counts deduplicate phone within a business and customer type in the selected period. A person can appear in both new and recurring categories. Currency totals are never combined across currencies. Date filters are inclusive calendar dates; entry defaults use business timezone.
+Sale value sums total_amount; collected revenue sums amount_paid. Customer counts deduplicate phone within a business and customer type in the selected period. A person can appear in both new and recurring categories. Currency totals are never combined across currencies. Date filters are inclusive calendar dates; entry defaults use business timezone. Businesses default to GHS (Ghana cedi); the platform owner can change any tenant's currency in Manage business.
 
 ## Sign in
 
 There is one sign-in page (`/`) and one password reset page (`/reset-password`), shared by both products. Authentication is a single Supabase user pool; membership decides where you land. After sign in the app resolves `public.platform_admins`, `public.business_members` and `public.hms_members` for that user: a platform owner or business member opens the LeadSync workspace, a clinic-only account is sent to `/hms`, and an account with no assignment is told to ask an administrator. Someone who holds both sees a product link in the sidebar of each workspace. There is no sign-up: accounts and memberships are provisioned by SQL or the service role.
+
+Password fields have a show/hide control. Once signed in, the account menu in the sidebar (LeadSync and Clinic / HMS) offers **Change details** (display name, under Settings), **Change password**, and **Sign out**. A password change calls `auth.updateUser` for the signed-in account and keeps the current session; demo accounts have no password to change.
 
 ## Backend connection
 Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local using the existing .env.example (legacy NEXT_PUBLIC_SUPABASE_ANON_KEY still works). Never place a service role key in public variables. Existing tables and RLS are used directly by the authenticated Supabase client. Password sign in, recovery, record reads, edits and reconnect sync are implemented but not verified against a deployed project. Configure the /reset-password redirect in Supabase Auth.
@@ -35,6 +37,9 @@ select id from auth.users where email = 'owner@example.com';
 ```
 
 Only SQL or the service role can insert a platform admin; the browser cannot promote itself.
+
+## Clinic / HMS
+Patient photos are taken with the device camera (`getUserMedia`) or uploaded as PNG, JPEG or WebP up to 200 KB. Live capture needs a secure context (HTTPS or localhost) and camera permission; when the camera is blocked or missing the form stays usable and points to the upload option. A capture is downscaled to at most 512 px on its long edge and JPEG-compressed until it fits the 200 KB limit. The live preview is never stored — only the captured frame is saved with the patient record, and the camera track is stopped when capture is done or cancelled.
 
 ## Sheets integration still required
 Implement server-owned OAuth/service-account storage, spreadsheet mappings, a retryable worker consuming sheet_sync_jobs, and health reporting. The browser never calls Sheets with private credentials. The new database trigger creates pending jobs transactionally. Workers must update by record UUID rather than blindly append, handle concurrent claims, and mark jobs synced only after Sheets acknowledges. Current UI deliberately reports Sheets not connected and never marks entries as synced to Sheets.

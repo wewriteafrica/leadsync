@@ -50,8 +50,8 @@ end $$;
 
 -- ===== 2. SAMPLE TENANTS =====
 insert into public.businesses (id, name, currency, timezone, module) values
-  ('11111111-1111-4111-8111-111111111111', 'Northstar Studio', 'USD', 'America/New_York', 'leadsync'),
-  ('22222222-2222-4222-8222-222222222222', 'Fieldwork Co.',    'GBP', 'Europe/London',    'leadsync'),
+  ('11111111-1111-4111-8111-111111111111', 'Northstar Studio', 'GHS', 'America/New_York', 'leadsync'),
+  ('22222222-2222-4222-8222-222222222222', 'Fieldwork Co.',    'GHS', 'Europe/London',    'leadsync'),
   ('33333333-3333-4333-8333-333333333333', 'Harbor Clinic',   'GHS', 'Africa/Accra',     'hms')
 on conflict (id) do nothing;
 
