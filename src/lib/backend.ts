@@ -1,0 +1,29 @@
+import { createClient } from "@supabase/supabase-js";
+import type { Entry, Store, Role } from "./model";
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+export const backend=url&&key?createClient(url,key):null;
+// Which products an account may open. Resolved once after sign in so the single
+// login page can send the person to the right workspace.
+export type Access={platform:boolean;leadsync:boolean;hms:boolean};
+export async function fetchStore(userId:string):Promise<{store:Store;role:Role|null;access:Access}>{
+ if(!backend)throw Error("Supabase is not configured");
+ const results=await Promise.all([backend.from("businesses").select("*"),backend.from("business_members").select("*").eq("user_id",userId),backend.from("leads").select("*"),backend.from("sales").select("*")]);
+ for(const r of results)if(r.error)throw r.error;
+ const [b,m,l,s]=results;
+ // Both probes tolerate a missing table so an un-migrated project still works.
+ const [owner,clinic]=await Promise.all([backend.from("platform_admins").select("user_id").eq("user_id",userId).maybeSingle(),backend.from("hms_members").select("role").eq("user_id",userId).eq("active",true).maybeSingle()]);
+ const platform=!owner.error&&!!owner.data,hasBusiness=!!m.data?.length,hms=!clinic.error&&!!clinic.data;
+ if(!platform&&!hasBusiness&&!hms)throw Error("Your account has no workspace assigned yet. Ask the platform owner to add you to a business or a clinic.");
+ const role:Role|null=platform?"platform_admin":m.data?.some(v=>v.role==="client_admin")?"client_admin":hasBusiness?"receptionist":null;
+ const entries:Entry[]=[...(l.data??[]).map(v=>({...v,kind:"lead",date:v.lead_date,total_amount:0,amount_paid:0})),...(s.data??[]).map(v=>({...v,kind:"sale",date:v.purchase_date,status:v.payment_status}))].map(v=>({source:"",notes:"",product_or_service:"",customer_type:"new",payment_method:"",total_amount:0,amount_paid:0,...v,sync:"server"})) as Entry[];
+ const businesses=(b.data??[]).map(v=>({...v,module:v.module==="hms"?"hms" as const:"leadsync" as const}));
+ return {role,access:{platform,leadsync:platform||hasBusiness,hms},store:{businesses,entries,staff:[],profile:"Your account"}};
+}
+export async function sendEntry(entry:Entry){
+ if(!backend)throw Error("Server is not connected; record remains on this device");
+ const {data:{user}}=await backend.auth.getUser();if(!user)throw Error("Sign in again to sync your records");
+ const common={id:entry.id,business_id:entry.business_id,customer_name:entry.customer_name,phone:entry.phone,created_by:entry.created_by === "demo" ? user.id : entry.created_by};
+ const payload: Record<string, unknown>=entry.kind==="lead"?{...common,lead_date:entry.date,source:entry.source,status:entry.status,notes:entry.notes}:{...common,purchase_date:entry.date,product_or_service:entry.product_or_service,customer_type:entry.customer_type,total_amount:entry.total_amount,amount_paid:entry.amount_paid,payment_status:entry.status,payment_method:entry.payment_method};
+ const {error}=await backend.from(entry.kind==="lead"?"leads":"sales").upsert(payload,{onConflict:"id"});if(error)throw error;
+}
+

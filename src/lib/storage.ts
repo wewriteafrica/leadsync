@@ -1,0 +1,4 @@
+import type { Store } from "./model";
+const open=()=>new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open("leadsync-v2",1);r.onupgradeneeded=()=>r.result.createObjectStore("state");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+export async function readStore(key:string):Promise<Store|undefined>{const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction("state");const r=tx.objectStore("state").get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);tx.oncomplete=()=>db.close();});}
+export async function writeStore(key:string,data:Store){const db=await open();return new Promise<void>((resolve,reject)=>{const tx=db.transaction("state","readwrite");tx.objectStore("state").put(data,key);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);});}

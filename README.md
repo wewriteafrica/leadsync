@@ -1,0 +1,44 @@
+# LeadSync
+
+Next.js App Router, React, TypeScript, Tailwind and existing shadcn Base UI components.
+
+## Run
+`npm install`, then `npm run dev`. Open http://localhost:3000. `npm run lint`, `npx tsc --noEmit`, and `npm run build` validate the app.
+
+## Current behavior
+Without Supabase variables, sign in offers an explicitly labeled demo. Sample data is isolated in src/lib/demo.ts. Forms, editing, filters, pagination, dashboard metrics, business settings, invitation drafts, profile and CSV/XLSX imports/exports persist in IndexedDB. Demo role selection is a preview, not authentication. No email is delivered and no spreadsheet is connected.
+
+Sale value sums total_amount; collected revenue sums amount_paid. Customer counts deduplicate phone within a business and customer type in the selected period. A person can appear in both new and recurring categories. Currency totals are never combined across currencies. Date filters are inclusive calendar dates; entry defaults use business timezone.
+
+## Sign in
+
+There is one sign-in page (`/`) and one password reset page (`/reset-password`), shared by both products. Authentication is a single Supabase user pool; membership decides where you land. After sign in the app resolves `public.platform_admins`, `public.business_members` and `public.hms_members` for that user: a platform owner or business member opens the LeadSync workspace, a clinic-only account is sent to `/hms`, and an account with no assignment is told to ask an administrator. Someone who holds both sees a product link in the sidebar of each workspace. There is no sign-up: accounts and memberships are provisioned by SQL or the service role.
+
+## Backend connection
+Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local using the existing .env.example (legacy NEXT_PUBLIC_SUPABASE_ANON_KEY still works). Never place a service role key in public variables. Existing tables and RLS are used directly by the authenticated Supabase client. Password sign in, recovery, record reads, edits and reconnect sync are implemented but not verified against a deployed project. Configure the /reset-password redirect in Supabase Auth.
+
+The original migration is preserved. Review and apply 202611090002_scoped_access_and_sync.sql after it. This adds own-record reads/edits for receptionists and transactional Sheets jobs. Provision initial business memberships through a trusted administrative process. Client admins only access their assigned business. Business creation, staff invitation delivery and membership changes require a trusted server endpoint; production provisioning is not implemented. The UI saves invitation drafts, never claims delivery. Dashboard UI is unavailable to receptionists; RLS restricts them to their own operational records.
+
+202611160003_own_membership_read.sql lets a signed-in user read their own `hms_members` row so the single sign-in page can route them to the right product. Clinic documents stay unreachable: `hms_workspaces` has no policy for regular users, and `/api/hms` still resolves membership server-side with the secret key.
+
+IndexedDB stores are separated by authenticated user ID. Access is revalidated online before opening cached live records. Entries keep their UUID during retries and are upserted on the server by primary key. This prevents duplicate rows after uncertain network responses. Edits use last write wins; multi-device conflict resolution is not implemented. Do not use shared browser profiles for sensitive data. Clearing browser storage deletes unsynced records.
+
+## Roles
+
+`platform_admin` is the platform owner. It is not a business role: the account lives in `public.platform_admins` (no client write access) and is the only role that can create, edit or delete businesses, choose whether a tenant runs the default LeadSync workspace (`businesses.module = 'leadsync'`) or Clinic / HMS (`'hms'`), and read every tenant's records for reporting. Tenant records stay tenant-owned: leads, sales and imports are authored by tenant staff, so the console shows records without offering to add or edit them. The business roles are `client_admin` (tenant admin) and `receptionist` (own records only), scoped by `business_members` and RLS. Clinic / HMS has its own roles `admin`, `receptionist` and `doctor` (`hms_members`).
+
+Bootstrap the first owner after running the migrations:
+
+```sql
+insert into public.platform_admins (user_id)
+select id from auth.users where email = 'owner@example.com';
+```
+
+Only SQL or the service role can insert a platform admin; the browser cannot promote itself.
+
+## Sheets integration still required
+Implement server-owned OAuth/service-account storage, spreadsheet mappings, a retryable worker consuming sheet_sync_jobs, and health reporting. The browser never calls Sheets with private credentials. The new database trigger creates pending jobs transactionally. Workers must update by record UUID rather than blindly append, handle concurrent claims, and mark jobs synced only after Sheets acknowledges. Current UI deliberately reports Sheets not connected and never marks entries as synced to Sheets.
+
+Offline entry works in an already loaded tab. Reconnection retries while the app is open. Offline cold starts and guaranteed closed-app background sync are not supported. No service worker is installed.
+
+CSV and XLSX imports require template column names, ISO dates, and a maximum of 1,000 rows / 5 MB. Correct all invalid rows before confirmation. File exports escape leading spreadsheet formula characters. Reimporting a file intentionally creates new records; transport retries preserve IDs. Live staff/profile management and Sheets integration remain connection work, not production-complete services.

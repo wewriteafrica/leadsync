@@ -1,0 +1,85 @@
+"use client";
+import Link from "next/link";
+import {useEffect,useRef,useState,useCallback} from "react";
+import {ChartBar,Users,Buildings,Receipt,UploadSimple,Gear,Plus,WifiHigh,WifiSlash,List,ArrowUpRight,SignOut} from "@phosphor-icons/react";
+import {toast,Toaster} from "sonner";
+import {backend,fetchStore,sendEntry,Access} from "@/lib/backend";
+import {demoStore} from "@/lib/demo";
+import {readStore,writeStore} from "@/lib/storage";
+import {Store,Entry,Role,blankEntry} from "@/lib/model";
+import {Button} from "@/components/ui/button";
+import {Badge} from "@/components/ui/badge";
+import {Input} from "@/components/ui/input";
+import {Skeleton} from "@/components/ui/skeleton";
+import {Alert,AlertTitle,AlertDescription} from "@/components/ui/alert";
+import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
+import {Choice} from "./fields";
+import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuItem} from "@/components/ui/dropdown-menu";
+import {Dashboard} from "./dashboard";
+import {Records} from "./records";
+import {RecordForm} from "./record-form";
+import {Management} from "./management";
+import {Imports} from "./imports";
+import {Platform} from "./platform";
+import {Auth} from "./auth";
+const menu=[{name:"Platform",icon:Buildings},{name:"Overview",icon:ChartBar},{name:"Leads",icon:Users},{name:"Sales",icon:Receipt},{name:"Businesses",icon:Buildings},{name:"Team",icon:Users},{name:"Import & export",icon:UploadSimple},{name:"Settings",icon:Gear}];
+export function Application(){
+ const [store,setStore]=useState<Store|null>(null),[access,setAccess]=useState<Access|null>(null),[redirecting,setRedirecting]=useState(false),[page,setPage]=useState("Overview"),[role,setRole]=useState<Role>("platform_admin"),[business,setBusiness]=useState("all"),[from,setFrom]=useState(""),[to,setTo]=useState(""),[online,setOnline]=useState(true),[mobile,setMobile]=useState(false),[editing,setEditing]=useState<Entry|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[syncing,setSyncing]=useState(false);
+ const key=useRef("demo"),latest=useRef<Store|null>(null),syncLock=useRef(false);
+ const commit=useCallback(async(s:Store)=>{await writeStore(key.current,s);latest.current=s;setStore(s);},[]);
+ const load=useCallback(async()=>{
+  setLoading(true);setError("");
+  try{
+   if(!backend){
+    const data=await readStore("demo")??demoStore();latest.current=data;setStore(data);
+    const demoSession=sessionStorage.getItem("leadsync-demo")==="yes";
+    if(!demoSession&&sessionStorage.getItem("hms-demo-account")){setRedirecting(true);window.location.replace("/hms");return;}
+    const savedRole=sessionStorage.getItem("leadsync-demo-role");
+    const demoRole:Role=savedRole==="platform_admin"||savedRole==="client_admin"||savedRole==="receptionist"?savedRole:"platform_admin";
+    setRole(demoRole);setAccess({platform:demoRole==="platform_admin",leadsync:true,hms:false});
+    setPage(demoRole==="receptionist"?"Leads":"Overview");
+    setSigned(demoSession);
+    return;
+   }
+   const {data:{session}}=await backend.auth.getSession();
+   if(!session){setSigned(false);return;}
+   key.current=session.user.id;
+   const cached=await readStore(key.current);
+   if(!navigator.onLine){setError("Reconnect to verify your business access before opening server records.");return;}
+   const result=await fetchStore(session.user.id);
+   setAccess(result.access);
+   // This page is the only door. A clinic-only account belongs in the clinic workspace.
+   if(result.access.hms&&!result.access.leadsync){setRedirecting(true);window.location.replace("/hms");return;}
+   if(!result.role){setError("Your account has no workspace assigned yet. Ask the platform owner to add you to a business.");return;}
+   const pending=cached?.entries.filter(e=>e.sync==="device"&&result.store.businesses.some(b=>b.id===e.business_id))??[];
+   result.store.entries=[...pending,...result.store.entries.filter(e=>!pending.some(p=>p.id===e.id))];
+   // The display name lives in the on-device cache (see Settings); keep it across reloads.
+   result.store.profile=cached?.profile??result.store.profile;
+   await commit(result.store);setRole(result.role);setSigned(true);
+  }catch(e){setError(e instanceof Error?e.message:"Could not load the workspace");}
+  finally{setLoading(false)}
+ },[commit]);
+ useEffect(()=>{const timer=setTimeout(()=>{void load();setOnline(navigator.onLine)},0);const update=()=>setOnline(navigator.onLine);window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{clearTimeout(timer);window.removeEventListener("online",update);window.removeEventListener("offline",update)}},[load]);
+ const sync=useCallback(async()=>{if(!backend||!navigator.onLine||syncLock.current)return;syncLock.current=true;setSyncing(true);try{for(const item of latest.current?.entries.filter(e=>e.sync==="device")??[]){await sendEntry(item);const current=latest.current;if(current)await commit({...current,entries:current.entries.map(e=>e.id===item.id&&JSON.stringify(e)===JSON.stringify(item)?{...e,sync:"server"}:e)});}setError("");}catch(e){setError(e instanceof Error?e.message:"Server sync failed. Records remain on this device.");}finally{syncLock.current=false;setSyncing(false)}},[commit]);
+ useEffect(()=>{if(online&&signed)void sync();},[online,signed,sync]);
+ async function saveEntries(items:Entry[]){const current=latest.current;if(!current)return;const ids=new Set(items.map(e=>e.id));await commit({...current,entries:[...items.map(e=>({...e,sync:"device" as const})),...current.entries.filter(e=>!ids.has(e.id))]});toast.success("Saved on this device");void sync();}
+ if(loading||redirecting)return <main className="loading"><Skeleton className="h-12 w-64"/><div className="metrics">{[1,2,3,4].map(i=><Skeleton key={i} className="h-40"/>)}</div><Skeleton className="h-80"/></main>;
+ if(!signed||!store)return <><Auth onDemo={account=>{if(!account.role){sessionStorage.removeItem("leadsync-demo");sessionStorage.removeItem("leadsync-demo-role");sessionStorage.setItem("hms-demo-account",account.email);window.location.replace("/hms");return;}sessionStorage.setItem("leadsync-demo","yes");sessionStorage.setItem("leadsync-demo-role",account.role);sessionStorage.removeItem("hms-demo-account");setRole(account.role);setPage(account.role==="receptionist"?"Leads":"Overview");setBusiness("all");setFrom("");setTo("");setSigned(true)}} onSignedIn={()=>void load()}/>{error&&<p className="error text-center">{error}</p>}</>;
+ const isPlatform=role==="platform_admin",isAdmin=isPlatform||role==="client_admin";const leadsync=store.businesses.filter(b=>b.module==="leadsync");const allowed=isPlatform||backend?leadsync:leadsync.filter(b=>b.id==="northstar");const selected=isAdmin?allowed.filter(b=>business==="all"||business===b.id):allowed;const entries=store.entries.filter(e=>selected.some(b=>b.id===e.business_id)&&(!from||e.date>=from)&&(!to||e.date<=to));const rolePages:Record<Role,string[]>={platform_admin:["Platform","Overview","Leads","Sales","Import & export","Settings"],client_admin:["Overview","Leads","Sales","Team","Import & export","Settings"],receptionist:["Leads","Sales","Settings"]};const nav=menu.filter(m=>rolePages[role].includes(m.name)).map(m=>({...m,label:m.name==="Overview"?(isPlatform?"Platform overview":"Business dashboard"):m.name==="Team"?"Staff":m.name==="Settings"?(role==="client_admin"?"Business settings":role==="receptionist"?"My profile":"Settings"):m.name}));const active=nav.some(n=>n.name===page)?page:nav[0]?.name??"Leads";const pending=store.entries.filter(e=>e.sync==="device").length; // The Platform console reports every tenant, so it must not inherit the
+ // LeadSync-only filter in `entries`: a tenant switched to Clinic / HMS keeps
+ // its recorded leads and sales, and hiding them made the report read 0.
+ const platformEntries=store.entries.filter(e=>(!from||e.date>=from)&&(!to||e.date<=to));
+ const accountName=!backend&&!isPlatform?(role==="client_admin"?"Jamie Morgan":"Taylor Reed"):store.profile;
+ function navigate(name:string){setPage(name);setMobile(false)}
+ const navigation=<><div className="brand"><span className="brand-symbol"><ArrowUpRight weight="bold"/></span>LeadSync</div><div className="workspace-label">{isPlatform?"PLATFORM ADMIN":allowed[0]?.name??"Assigned business"}</div><nav aria-label="Main navigation">{nav.map(m=><Button key={m.name} className={`nav-link ${active===m.name?"selected":""}`} variant="ghost" onClick={()=>navigate(m.name)} aria-current={active===m.name?"page":undefined}><m.icon size={20}/>{m.label}{m.name==="Leads"&&<span className="nav-count">{entries.filter(e=>e.kind==="lead").length}</span>}</Button>)}</nav>{access?.hms&&<Link className="nav-link flex items-center mt-4" href="/hms">Clinic / HMS</Link>}<div className="sidebar-bottom"><div className="sync-box"><strong>{backend?`${pending} awaiting server sync`:"Demo workspace"}</strong><p>{backend?"Server is the source of truth":"Sample data · stored on this device"}</p>{backend&&<Button variant="outline" disabled={syncing||!online} onClick={()=>void sync()}>{syncing?"Synchronizing…":"Retry sync"}</Button>}</div><div className="account"><span className="avatar">{accountName.split(" ").map(s=>s[0]).slice(0,2).join("")}</span><div><strong>{accountName}</strong><p>{role.replaceAll("_"," ")}</p></div><DropdownMenu><DropdownMenuTrigger render={<Button size="icon" variant="ghost" aria-label="Account menu"/>}><SignOut/></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onClick={()=>navigate("Settings")}>Profile settings</DropdownMenuItem><DropdownMenuItem onClick={async()=>{if(backend)await backend.auth.signOut();sessionStorage.removeItem("leadsync-demo");sessionStorage.removeItem("leadsync-demo-role");sessionStorage.removeItem("hms-demo-account");setSigned(false);setStore(null);setAccess(null);latest.current=null;void load();}}>Sign out</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div></div></>;
+ return <><a href="#main" className="skip">Skip to content</a><aside className="desktop-sidebar">{navigation}</aside><Dialog open={mobile} onOpenChange={setMobile}><DialogContent placement="drawer" className="mobile-drawer"><DialogTitle className="sr-only">Navigation</DialogTitle><DialogDescription className="sr-only">Choose a screen</DialogDescription>{navigation}</DialogContent></Dialog><div className="app-main"><header className="topbar"><Button variant="ghost" size="icon" className="mobile-toggle" aria-label="Open navigation" onClick={()=>setMobile(true)}><List/></Button><span className="breadcrumb">Workspace <span>/</span> <strong>{active==="Team"?"Staff":active}</strong></span><div className="network">{online?<WifiHigh/>:<WifiSlash/>}{online?"Online":"Offline"}</div><Badge variant="outline">{backend?"Live workspace":"Demo data"}</Badge></header><main id="main" className="content"><div className="page-title"><div><p className="eyebrow">YOUR BUSINESS, AT A GLANCE</p><h1>{active==="Platform"?"Platform console":active==="Overview"?(isPlatform?"Platform overview":"Business overview"):active==="Team"?"Staff":active}</h1><p className="muted">{active==="Platform"?"Create tenants, choose LeadSync or Clinic / HMS, and review every tenant's numbers.":active==="Overview"?"A clear view of your leads, sales and payments.":active==="Leads"?"Capture every inquiry. Keep the details in one place.":active==="Sales"?"Record purchases and track the payments you receive.":"Manage your assigned workspace."}</p></div>{["Overview","Leads","Sales"].includes(active)&&!isPlatform&&<Button disabled={!allowed.length} onClick={()=>{const b=selected[0]??allowed[0];setEditing(blankEntry(b.id,active==="Sales"?"sale":"lead",b.timezone));}}><Plus/>Add {active==="Sales"?"sale":"lead"}</Button>}</div>
+ {error&&<Alert variant="destructive"><AlertTitle>Action needed</AlertTitle><AlertDescription>{error}<Button variant="outline" onClick={()=>void sync()}>Retry sync</Button></AlertDescription></Alert>}{!online&&<Alert><AlertTitle>You are offline</AlertTitle><AlertDescription>Entries are saved on this device. Server sync retries while this tab is open after you reconnect.</AlertDescription></Alert>}
+ <div className="filters">{isAdmin&&active!=="Platform"&&<Choice label="Business" value={business} options={[{value:"all",label:isPlatform?"All tenants":"All businesses"},...allowed.map(b=>({value:b.id,label:b.name}))]} onChange={setBusiness}/>}{["Platform","Overview","Leads","Sales","Import & export"].includes(active)&&<><label className="field">From<Input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label><label className="field">To<Input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label><Button variant="ghost" onClick={()=>{setFrom("");setTo("");setBusiness("all")}}>Reset filters</Button></>}{!backend&&isAdmin&&<Choice label="Preview role" value={role} options={["platform_admin","client_admin","receptionist"]} onChange={v=>{sessionStorage.setItem("leadsync-demo-role",v);setRole(v as Role);setBusiness("all");setPage(v==="receptionist"?"Leads":"Overview")}}/>}</div>
+ {active==="Platform"&&<Platform store={store} entries={platformEntries} commit={commit}/>}{allowed.length>0&&active==="Overview"&&<Dashboard multiBusiness={isAdmin} entries={entries} businesses={selected}/>}{allowed.length>0&&["Overview","Leads","Sales"].includes(active)&&<Records showBusiness={isAdmin} entries={entries.filter(e=>active==="Overview"||e.kind===(active==="Leads"?"lead":"sale"))} businesses={allowed} onEdit={isPlatform?undefined:setEditing}/>}{!allowed.length&&["Overview","Leads","Sales"].includes(active)&&<div className="empty"><h3>No LeadSync workspace</h3><p>{access?.hms?"Your clinic workspace holds your records. LeadSync needs a business assigned by the platform owner.":"The platform owner has not assigned a business to this account yet."}</p>{access?.hms?<Link href="/hms">Open Clinic / HMS</Link>:<Link href="/">Refresh</Link>}</div>}{["Businesses","Team","Settings"].includes(active)&&<Management key={active} page={active} store={{...store,businesses:allowed}} commit={async next=>{await commit({...next,businesses:[...store.businesses.filter(b=>!allowed.some(a=>a.id===b.id)),...next.businesses]})}}/>}{active==="Settings"&&role==="client_admin"&&<Management page="Businesses" store={{...store,businesses:allowed}} commit={async next=>{await commit({...next,businesses:[...store.businesses.filter(b=>!allowed.some(a=>a.id===b.id)),...next.businesses]})}}/>}{active==="Import & export"&&allowed.length>0&&<Imports key={role} canChooseBusiness={isAdmin} canImport={!isPlatform} entries={entries} businesses={selected} onImport={saveEntries}/>}<footer>LeadSync · Client data, clearly recorded.<span>{backend?"Sheets connection is not configured":"Demo mode: no records are sent to a server or Google Sheets"}</span></footer></main></div>{editing&&<RecordForm canChooseBusiness={isAdmin} key={editing.id} initial={editing} businesses={allowed} onClose={()=>setEditing(null)} onSave={e=>saveEntries([e])}/>}<Toaster richColors position="bottom-right"/></>;
+}
+
+
+
+
+
+
