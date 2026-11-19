@@ -4,17 +4,6 @@ Open `/hms`. Existing LeadSync data and screens are unchanged. HMS has its own c
 
 There is no clinic sign-in page. Sign in once at `/`; the app resolves your membership and sends clinic-only accounts here. A session with no active clinic assignment sees an access notice instead of the workspace.
 
-## Local preview
-
-When Supabase is not configured, sign in at `/` with these synthetic demo accounts and password `LeadSyncDemo1!`. Clinic demo accounts are clinic-only and are redirected to `/hms`:
-
-- `clinic@leadsync.demo`: clinic admin
-- `frontdesk@leadsync.demo`: reception
-- `doctor@leadsync.demo`: Dr. Kwame Asare
-- `doctor2@leadsync.demo`: Dr. Efua Boateng
-
-Use sample data only. Demo data is persisted in a separate IndexedDB database (`leadsync-hms-demo`). All demo accounts share one synthetic clinic; doctor views are projections, not security boundaries on a shared browser. Never store real patient details in this mode. Live patient records are not cached to IndexedDB.
-
 ## Flows
 
 1. Admin sets the clinic name and new-folder fee in Settings, in GHS. Default fee is zero until configured; reception cannot change it.
@@ -26,7 +15,7 @@ Use sample data only. Demo data is persisted in a separate IndexedDB database (`
 7. Check-in and queue creation save atomically. Clinic-day queue numbers are assigned once. A patient can have only one active visit. Doctor starts consultation, adds an optional summary and completes the visit, which also completes a linked appointment.
 8. Corporate and Insurers are managed directories, not claims integrations. Deactivation preserves old visits and removes entries from new payer choices. Staff doctor profiles drive scheduling. Changing a profile does not create an auth account or change authenticated access.
 
-All clinic date/time input uses Africa/Accra (UTC/GMT), not the browser timezone. Lists refresh every 20 seconds while no form/profile is open; manual refresh is available. Demo mutations use one IndexedDB transaction; live mutations use optimistic revision checks. Keep forms open and refresh on a concurrency conflict, then retry. Visit IDs and command IDs prevent duplicate retries. Queue sequence is per clinic and calendar day, not per doctor.
+All clinic date/time input uses Africa/Accra (UTC/GMT), not the browser timezone. Lists refresh every 20 seconds while no form/profile is open; manual refresh is available. Mutations use optimistic revision checks. Keep forms open and refresh on a concurrency conflict, then retry. Visit IDs and command IDs prevent duplicate retries. Queue sequence is per clinic and calendar day, not per doctor.
 
 ## Live backend setup
 

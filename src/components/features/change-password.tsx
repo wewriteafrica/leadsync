@@ -9,9 +9,9 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@
 export function ChangePasswordDialog({onClose}:{onClose:()=>void}){
   const [message,setMessage]=useState(""),[busy,setBusy]=useState(false),[done,setDone]=useState(false);
   return <Dialog open onOpenChange={open=>!open&&onClose()}><DialogContent>
-    <DialogHeader><DialogTitle>Change password</DialogTitle><DialogDescription>{backend?"Use at least 12 characters. You stay signed in on this device.":"Demo accounts do not have a password to change."}</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>Change password</DialogTitle><DialogDescription>{backend?"Use at least 12 characters. You stay signed in on this device.":"Authentication is not connected."}</DialogDescription></DialogHeader>
     {!backend
-      ? <><p className="muted">Demo accounts do not have a password. Sign in with a real account to change one.</p><div className="actions"><Button variant="outline" onClick={onClose}>Close</Button></div></>
+      ? <><p className="muted">Connect authentication to change your password.</p><div className="actions"><Button variant="outline" onClick={onClose}>Close</Button></div></>
       : done
         ? <><p role="status">Password updated.</p><div className="actions"><Button onClick={onClose}>Done</Button></div></>
         : <form className="stack" onSubmit={async e=>{
