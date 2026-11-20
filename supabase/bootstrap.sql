@@ -381,3 +381,16 @@ alter table public.businesses alter column currency set default 'GHS';
 
 update public.businesses set currency = 'GHS' where currency is null;
 
+-- ============================================================================
+-- 202611200001_service_role_grants.sql
+-- ============================================================================
+-- The server APIs (/api/hms, /api/automotive) use the service role, which
+-- bypasses RLS but still needs table privileges.
+grant usage on schema public to service_role;
+
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+
+alter default privileges in schema public grant all privileges on tables to service_role;
+alter default privileges in schema public grant all privileges on sequences to service_role;
+
