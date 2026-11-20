@@ -43,7 +43,7 @@ begin
   insert into public.hms_members(user_id,clinic_id,role,display_name,active)
   values(p_user,clinic,'admin',trim(p_name),true)
   on conflict(user_id) do update set role='admin',display_name=excluded.display_name,active=true;
- elsif tenant.module='leadsync' then
+ elsif tenant.module in ('leadsync','automotive') then
   insert into public.business_members(business_id,user_id,role) values(p_tenant,p_user,'client_admin')
   on conflict(business_id,user_id) do update set role='client_admin';
  else raise exception 'Unsupported tenant product.';

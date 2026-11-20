@@ -15,6 +15,7 @@ import {backend} from '@/lib/backend';
 import {loadClinic,mutateClinic} from '@/lib/hms/repository';
 import type {Actor,ClinicState,Command,Appointment} from '@/lib/hms/domain';
 import {PatientForm} from './patient-form';
+import {ServiceEditor} from '@/components/features/services';
 import {SchedulingForm} from './scheduling-form';
 import {PatientList,PatientProfile} from './patients';
 import {Worklists,ClinicDashboard} from './worklists';
@@ -48,7 +49,7 @@ export function HmsApplication(){
  {(active==='OPD'||active==='Appointments')&&<Worklists key={active} page={active} state={state} actor={actor} save={save} onBook={appointment=>setEditor({kind:'appointment',appointment})} onCheckIn={appointment=>setEditor({kind:'visit',appointment})} onWalkIn={()=>setEditor({kind:'visit'})} onPatient={setProfile}/>}
  {active==='Patients'&&<PatientList state={state} onOpen={p=>setProfile(p.id)} canRegister={actor.role!=='doctor'} onRegister={()=>setEditor({kind:'patient'})}/>}
  {['Corporate','Insurers','Staff'].includes(active)&&<Directories key={active} kind={active==='Corporate'?'companies':active==='Insurers'?'insurers':'staff'} state={state} save={save} canEdit={actor.role==='admin'}/>}
- {active==='Settings'&&actor.role==='admin'&&<ClinicSettings state={state} save={save}/>}
+ {active==='Settings'&&actor.role==='admin'&&<><ClinicSettings state={state} save={save}/><ServiceEditor services={state.services??[]} save={service=>save({id:crypto.randomUUID(),type:'service.save',data:service})}/></>}
  <footer><span>LeadSync HMS Â· {state.name}</span><span>Ghana cedis Â· Africa/Accra Â· {actor.role==='doctor'?'Your assigned appointments and visits':'Patient registration and outpatient care'}</span></footer></main></div>
  {editor?.kind==='patient'&&<PatientForm patient={state.patients.find(p=>p.id===editor.id)} state={state} save={save} onClose={()=>setEditor(null)} onSaved={id=>{setEditor(null);setProfile(id)}}/>}
  {(editor?.kind==='appointment'||editor?.kind==='visit')&&<SchedulingForm kind={editor.kind} appointment={editor.appointment} patientId={editor.patientId} state={state} save={save} onClose={()=>setEditor(null)}/>}
