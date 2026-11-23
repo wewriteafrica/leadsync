@@ -50,7 +50,7 @@ export function Platform({store,entries,commit}:{store:Store;entries:Entry[];com
  return <>
   {error&&<p role="alert" className="error">{error}</p>}
   <div className="actions"><Button onClick={()=>open(blank())}><Plus/>Add business</Button></div>
-  <section className="metrics" aria-label="Platform metrics">
+  <section className="metrics" aria-label="Business metrics">
    {[["Tenants",String(businesses.length),`${businesses.filter(b=>b.module==="hms").length} on Clinic / HMS`],["Leads",String(leads.length),"Across every tenant"],["Sales",String(sales.length),"Across every tenant"],["Revenue collected",revenue,"Payments received"]].map(([label,value,help])=><Card key={label}><CardContent><p className="muted">{label}</p><p className="metric-value">{value}</p><p className="caption-5">{help}</p></CardContent></Card>)}
   </section>
   <Card>
