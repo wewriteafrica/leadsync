@@ -29,7 +29,7 @@ export function ChangePasswordDialog({onClose}:{onClose:()=>void}){
             <div className="field"><Label htmlFor="new-password">New password</Label><PasswordInput id="new-password" name="password" autoComplete="new-password" minLength={12} required/></div>
             <div className="field"><Label htmlFor="confirm-password">Confirm new password</Label><PasswordInput id="confirm-password" name="confirm" autoComplete="new-password" minLength={12} required/></div>
             {message&&<p role="alert" className="error">{message}</p>}
-            <div className="actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy?"Updatingâ€¦":"Update password"}</Button></div>
+            <div className="actions"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={busy}>{busy?"Updating…":"Update password"}</Button></div>
           </form>}
   </DialogContent></Dialog>;
 }
