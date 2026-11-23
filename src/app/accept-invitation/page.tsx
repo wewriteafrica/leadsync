@@ -32,7 +32,7 @@ export default function AcceptInvitation(){
   }}><p className="muted">Choose a password for {email}. Use at least 12 characters.</p>
    <Label htmlFor="invite-password">Password</Label><PasswordInput id="invite-password" name="password" type="password" required minLength={12} autoComplete="new-password" disabled={busy}/>
    <Label htmlFor="invite-confirm">Confirm password</Label><PasswordInput id="invite-confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" disabled={busy}/>
-   <Button disabled={busy}>{busy?"Saving…":"Set password"}</Button>
+   <Button type="submit" disabled={busy}>{busy?"Saving…":"Set password"}</Button>
   </form>:null}
   {error&&<p role="alert" className="error">{error}</p>}
   <Link href="/" className="underline">{done?"Continue to workspace":"Return to sign in"}</Link>
