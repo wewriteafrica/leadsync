@@ -14,7 +14,7 @@ These SQL scripts have not been applied to a live database by this implementatio
 
 ## Workflow
 
-- Leads require make, model and registration. Customer contact details and the car carry into Customers → Convert lead. Sync a device-only lead before converting. The original lead is retained. The conversion ledger prevents duplicate conversion; matching customer phone numbers and registered cars are reused.
+- Leads capture the person only: name, phone, source, status and notes. The car is added at Convert lead, where make, model and registration are required; matching customer phone numbers and registered cars are reused. Sync a device-only lead before converting. The original lead is retained, and the conversion ledger prevents duplicate conversion.
 - Add customers manually when there is no lead; add multiple cars under each customer. Registrations are unique within a tenant (case, spaces and hyphens ignored). A car cannot be reassigned to another customer through editing.
 - Cars → Check in, or Visits → Check car in: select an active service and arrival time. The input uses the device's local timezone; saved timestamps are UTC and displayed in the business timezone. Arrival cannot be in the future or overlap an earlier visit.
 - Visits → Mark Out → Confirm Out records server time. Double checkout is idempotent, and a car can have only one open visit. Completed visits preserve car, customer and service descriptions even after later edits.
