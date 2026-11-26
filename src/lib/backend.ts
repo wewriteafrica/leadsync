@@ -15,7 +15,7 @@ export async function fetchStore(userId:string):Promise<{store:Store;role:Role|n
  const platform=!owner.error&&!!owner.data,hasBusiness=!!m.data?.length,hms=!clinic.error&&!!clinic.data;
  if(!platform&&!hasBusiness&&!hms)throw Error("Your account has no workspace assigned yet. Ask the platform owner to add you to a business or a clinic.");
  const role:Role|null=platform?"platform_admin":m.data?.some(v=>v.role==="client_admin")?"client_admin":hasBusiness?"receptionist":null;
- const entries:Entry[]=[...(l.data??[]).map(v=>({...v,kind:"lead",date:v.lead_date,total_amount:0,amount_paid:0})),...(s.data??[]).map(v=>({...v,kind:"sale",date:v.purchase_date,status:v.payment_status}))].map(v=>({source:"",notes:"",product_or_service:"",customer_type:"new",payment_method:"",total_amount:0,amount_paid:0,...v,sync:"server"})) as Entry[];
+ const entries:Entry[]=[...(l.data??[]).map(v=>({...v,kind:"lead",date:v.lead_date,total_amount:0,amount_paid:0,whatsapp_consent:v.whatsapp_consent??false,whatsapp_consent_at:v.whatsapp_consent_at??undefined})),...(s.data??[]).map(v=>({...v,kind:"sale",date:v.purchase_date,status:v.payment_status,whatsapp_consent:v.whatsapp_consent??false,whatsapp_consent_at:v.whatsapp_consent_at??undefined}))].map(v=>({source:"",notes:"",product_or_service:"",customer_type:"new",payment_method:"",total_amount:0,amount_paid:0,...v,sync:"server"})) as Entry[];
  const businesses=(b.data??[]).map(v=>({...v,module:v.module==="hms"?"hms" as const:v.module==="automotive"?"automotive" as const:"leadsync" as const}));
  return {role,access:{platform,leadsync:platform||hasBusiness,hms},store:{businesses,entries,staff:[],profile:"Your account"}};
 }
@@ -23,7 +23,7 @@ export async function sendEntry(entry:Entry){
  if(!backend)throw Error("Server is not connected; record remains on this device");
  const {data:{user}}=await backend.auth.getUser();if(!user)throw Error("Sign in again to sync your records");
  const createdBy=!entry.created_by||entry.created_by==="demo"?user.id:entry.created_by;
- const common={...(entry.vehicle?{vehicle:entry.vehicle}:{}),id:entry.id,business_id:entry.business_id,customer_name:entry.customer_name,phone:entry.phone,created_by:createdBy};
+ const common={...(entry.vehicle?{vehicle:entry.vehicle}:{}),id:entry.id,business_id:entry.business_id,customer_name:entry.customer_name,phone:entry.phone,whatsapp_consent:!!entry.whatsapp_consent,whatsapp_consent_at:entry.whatsapp_consent?entry.whatsapp_consent_at??new Date().toISOString():null,created_by:createdBy};
  const payload: Record<string, unknown>=entry.kind==="lead"?{...common,lead_date:entry.date,source:entry.source,status:entry.status,notes:entry.notes}:{...common,purchase_date:entry.date,product_or_service:entry.product_or_service,customer_type:entry.customer_type,total_amount:entry.total_amount,amount_paid:entry.amount_paid,payment_status:entry.status,payment_method:entry.payment_method};
  const {error}=await backend.from(entry.kind==="lead"?"leads":"sales").upsert(payload,{onConflict:"id"});if(error)throw error;
 }
