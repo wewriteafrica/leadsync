@@ -36,8 +36,9 @@ create trigger businesses_automotive after insert or update of module on public.
 insert into public.automotive_workspaces(business_id) select id from public.businesses where module='automotive' on conflict do nothing;
 alter table public.leads add column vehicle jsonb;
 alter table public.sales add column vehicle jsonb;
--- Snapshots preserve the car description on old records. A new/changed automotive
--- sale must reference a registered car and customer within the same tenant.
+-- Snapshots preserve the car description on old records. Leads capture the
+-- person only, so their vehicle is optional; a car is required on a sale and
+-- must reference a registered car and customer within the same tenant.
 create function automotive_private.validate_automotive_record() returns trigger
 language plpgsql security definer set search_path='' as $$
 declare product text; car jsonb; customer jsonb;
@@ -48,6 +49,7 @@ begin
  if TG_OP='UPDATE' then
   if new.business_id=old.business_id and new.vehicle is not distinct from old.vehicle then return new; end if;
  end if;
+ if TG_TABLE_NAME='leads' and new.vehicle is null then return new; end if;
  if new.vehicle is null or jsonb_typeof(new.vehicle)<>'object'
     or coalesce(length(trim(new.vehicle->>'make')),0) not between 1 and 120
     or coalesce(length(trim(new.vehicle->>'model')),0) not between 1 and 120
