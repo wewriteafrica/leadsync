@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useRef,useState,useCallback} from "react";
-import {ChartBar,Users,Buildings,Receipt,UploadSimple,Gear,Plus,WifiHigh,WifiSlash,List,ArrowUpRight,DotsThreeVertical} from "@phosphor-icons/react";
+import {ChartBar,Users,Buildings,Receipt,UploadSimple,Gear,Plus,WifiHigh,WifiSlash,List,ArrowUpRight,DotsThreeVertical,UserCircle} from "@phosphor-icons/react";
 import {toast,Toaster} from "sonner";
 import {backend,fetchStore,sendEntry,Access} from "@/lib/backend";
 import {readStore,writeStore} from "@/lib/storage";
@@ -19,12 +19,12 @@ import {Records} from "./records";
 import {RecordForm} from "./record-form";
 import {AutomotivePanel} from "@/components/automotive/panel";
 import {Management} from "./management";
-import {TenantServices} from "./services";
+import {BusinessSettings} from "./business-settings";
 import {Imports} from "./imports";
 import {Platform} from "./platform";
 import {Auth} from "./auth";
 import {ChangePasswordDialog} from "./change-password";
-const menu=[{name:"Overview",icon:ChartBar},{name:"Platform",icon:Buildings},{name:"Leads",icon:Users},{name:"Sales",icon:Receipt},{name:"Customers",icon:Users},{name:"Cars",icon:Buildings},{name:"Visits",icon:Receipt},{name:"Businesses",icon:Buildings},{name:"Team",icon:Users},{name:"Import & export",icon:UploadSimple},{name:"Settings",icon:Gear}];
+const menu=[{name:"Overview",icon:ChartBar},{name:"Platform",icon:Buildings},{name:"Leads",icon:Users},{name:"Sales",icon:Receipt},{name:"Customers",icon:Users},{name:"Cars",icon:Buildings},{name:"Visits",icon:Receipt},{name:"Businesses",icon:Buildings},{name:"Team",icon:Users},{name:"Import & export",icon:UploadSimple},{name:"Settings",icon:Gear},{name:"Profile",icon:UserCircle}];
 export function Application(){
  const [store,setStore]=useState<Store|null>(null),[access,setAccess]=useState<Access|null>(null),[redirecting,setRedirecting]=useState(false),[page,setPage]=useState("Overview"),[role,setRole]=useState<Role>("platform_admin"),[business,setBusiness]=useState("all"),[from,setFrom]=useState(""),[to,setTo]=useState(""),[online,setOnline]=useState(true),[mobile,setMobile]=useState(false),[editing,setEditing]=useState<Entry|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[syncing,setSyncing]=useState(false),[passwordDialog,setPasswordDialog]=useState(false);
  const key=useRef(""),latest=useRef<Store|null>(null),syncLock=useRef(false);
@@ -71,10 +71,10 @@ export function Application(){
  const canSelectBusiness=isPlatform||allowed.length>1;
  const entries=store.entries.filter(e=>selected.some(b=>b.id===e.business_id)&&(!from||e.date>=from)&&(!to||e.date<=to));
  const knownCustomers=[...new Map(store.entries.filter(e=>e.customer_name.trim()&&selected.some(b=>b.id===e.business_id)).map(e=>[`${e.business_id}|${e.customer_name.trim().toLowerCase()}|${e.phone}`,{name:e.customer_name,phone:e.phone,businessId:e.business_id}] as const)).values()];
- const rolePages:Record<Role,string[]>={platform_admin:["Overview","Platform","Leads","Sales","Import & export","Settings"],client_admin:["Overview","Leads","Sales","Team","Import & export","Settings"],receptionist:["Leads","Sales","Settings"]};
+ const rolePages:Record<Role,string[]>={platform_admin:["Overview","Platform","Leads","Sales","Import & export","Settings"],client_admin:["Overview","Leads","Sales","Team","Import & export","Settings","Profile"],receptionist:["Leads","Sales","Profile"]};
  const automotive=selected.filter(b=>b.module==="automotive");
  if(!isPlatform&&automotive.length)rolePages[role].push("Customers","Cars","Visits");
- const nav=menu.filter(m=>rolePages[role].includes(m.name)).map(m=>({...m,label:m.name==="Platform"?(isPlatform?"Businesses":"Platform"):m.name==="Overview"?(isPlatform?"Dashboard":"Business dashboard"):m.name==="Team"?"Staff":m.name==="Settings"?(role==="client_admin"?"Business settings":role==="receptionist"?"My profile":"Settings"):m.name}));
+ const nav=menu.filter(m=>rolePages[role].includes(m.name)).map(m=>({...m,label:m.name==="Platform"?(isPlatform?"Businesses":"Platform"):m.name==="Overview"?(isPlatform?"Dashboard":"Business dashboard"):m.name==="Team"?"Staff":m.name==="Settings"&&role==="client_admin"?"Business settings":m.name==="Profile"?"My profile":m.name}));
  const active=nav.some(n=>n.name===page)?page:nav[0]?.name??"Leads",pending=store.entries.filter(e=>e.sync==="device").length;
  // The Businesses page reports every tenant, so it must not inherit the
  // LeadSync-only filter in `entries`: a tenant switched to Clinic / HMS keeps
@@ -95,7 +95,7 @@ export function Application(){
   </>}
  </div>
  {["Customers","Cars","Visits"].includes(active)&&automotive.map(b=><section className="stack" key={b.id}>{automotive.length>1&&<h2>{b.name}</h2>}<AutomotivePanel key={`${b.id}-${active}`} business={b} page={active} entries={store.entries.filter(e=>e.business_id===b.id)}/></section>)}
- {active==="Platform"&&<Platform store={store} entries={platformEntries} commit={commit}/>}{allowed.length>0&&active==="Overview"&&<Dashboard multiBusiness={isPlatform||selected.length>1} entries={entries} businesses={selected}/>}{allowed.length>0&&["Overview","Leads","Sales"].includes(active)&&<Records showPayments={active!=="Leads"} showBusiness={isPlatform||allowed.length>1} entries={entries.filter(e=>active==="Overview"||e.kind===(active==="Leads"?"lead":"sale"))} businesses={allowed} onEdit={isPlatform?undefined:setEditing}/>}{!allowed.length&&["Overview","Leads","Sales"].includes(active)&&<div className="empty"><h3>No LeadSync workspace</h3><p>{access?.hms?"Your clinic workspace holds your records. LeadSync needs a business assigned by the platform owner.":"The platform owner has not assigned a business to this account yet."}</p>{access?.hms?<Link href="/hms">Open Clinic / HMS</Link>:<Link href="/">Refresh</Link>}</div>}{["Businesses","Team","Settings"].includes(active)&&<Management key={active} page={active} store={{...store,businesses:allowed}} commit={commitManagement}/>}{active==="Settings"&&role==="client_admin"&&<Management page="Businesses" store={{...store,businesses:allowed}} commit={commitManagement}/>}{active==="Import & export"&&allowed.length>0&&<Imports key={`${role}-${business}`} canChooseBusiness={isPlatform||selected.length>1} canImport={!isPlatform} entries={entries} businesses={selected} onImport={saveEntries}/>}{active==="Settings"&&role==="client_admin"&&selected.map(b=><section key={b.id} className="stack">{selected.length>1&&<h2>{b.name}</h2>}<TenantServices businessId={b.id}/></section>)}<footer>LeadSync · Client data, clearly recorded.<span>Sheets connection is not configured</span></footer></main></div>{editing&&<RecordForm canChooseBusiness={isPlatform||selected.length>1} customers={knownCustomers} key={editing.id} initial={editing} businesses={selected} onClose={()=>setEditing(null)} onSave={e=>saveEntries([e])}/>}<Toaster richColors position="bottom-right"/></>;
+ {active==="Platform"&&<Platform store={store} entries={platformEntries} commit={commit}/>}{allowed.length>0&&active==="Overview"&&<Dashboard multiBusiness={isPlatform||selected.length>1} entries={entries} businesses={selected}/>}{allowed.length>0&&["Overview","Leads","Sales"].includes(active)&&<Records showPayments={active!=="Leads"} showBusiness={isPlatform||allowed.length>1} entries={entries.filter(e=>active==="Overview"||e.kind===(active==="Leads"?"lead":"sale"))} businesses={allowed} onEdit={isPlatform?undefined:setEditing}/>}{!allowed.length&&["Overview","Leads","Sales"].includes(active)&&<div className="empty"><h3>No LeadSync workspace</h3><p>{access?.hms?"Your clinic workspace holds your records. LeadSync needs a business assigned by the platform owner.":"The platform owner has not assigned a business to this account yet."}</p>{access?.hms?<Link href="/hms">Open Clinic / HMS</Link>:<Link href="/">Refresh</Link>}</div>}{["Businesses","Team","Profile"].includes(active)&&<Management key={active} page={active} store={{...store,businesses:allowed}} commit={commitManagement}/>}{active==="Settings"&&role==="platform_admin"&&<Management page="Settings" store={{...store,businesses:allowed}} commit={commitManagement}/>}{active==="Settings"&&role==="client_admin"&&selected.map(b=><section key={b.id} className="stack">{selected.length>1&&<h2>{b.name}</h2>}<BusinessSettings business={b} store={store} commit={commitManagement}/></section>)}{active==="Import & export"&&allowed.length>0&&<Imports key={`${role}-${business}`} canChooseBusiness={isPlatform||selected.length>1} canImport={!isPlatform} entries={entries} businesses={selected} onImport={saveEntries}/>}<footer>LeadSync · Client data, clearly recorded.<span>Sheets connection is not configured</span></footer></main></div>{editing&&<RecordForm canChooseBusiness={isPlatform||selected.length>1} customers={knownCustomers} key={editing.id} initial={editing} businesses={selected} onClose={()=>setEditing(null)} onSave={e=>saveEntries([e])}/>}<Toaster richColors position="bottom-right"/></>;
 }
 
 
