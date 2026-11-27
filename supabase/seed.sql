@@ -66,12 +66,12 @@ on conflict (business_id) do nothing;
 insert into public.leads (business_id, customer_name, phone, lead_date, source, status, created_by)
 select v.business_id, v.customer_name, v.phone, current_date - v.days_ago, v.source, v.status, p.user_id
 from (values
-  ('11111111-1111-4111-8111-111111111111'::uuid, 'Amina Yusuf',    '+1 202 555 0101',  1, 'Instagram', 'new'),
+  ('11111111-1111-4111-8111-111111111111'::uuid, 'Amina Yusuf',    '+1 202 555 0101',  1, 'Meta',      'new'),
   ('11111111-1111-4111-8111-111111111111'::uuid, 'Daniel Okafor',  '+1 202 555 0102',  4, 'Website',   'contacted'),
   ('11111111-1111-4111-8111-111111111111'::uuid, 'Maya Chen',      '+1 202 555 0103',  9, 'Referral',  'qualified'),
   ('22222222-2222-4222-8222-222222222222'::uuid, 'Omar Hassan',    '+44 20 7946 0104', 2, 'Google',    'new'),
   ('22222222-2222-4222-8222-222222222222'::uuid, 'Sofia Bennett',  '+44 20 7946 0105', 6, 'WhatsApp',  'contacted'),
-  ('22222222-2222-4222-8222-222222222222'::uuid, 'James Wilson',   '+44 20 7946 0106',12, 'Instagram', 'new')
+  ('22222222-2222-4222-8222-222222222222'::uuid, 'James Wilson',   '+44 20 7946 0106',12, 'Meta',      'new')
 ) as v(business_id, customer_name, phone, days_ago, source, status)
 cross join (select user_id from public.platform_admins limit 1) p
 where (select count(*) from public.leads) = 0;

@@ -30,8 +30,12 @@ import {Auth} from "./auth";
 import {ChangePasswordDialog} from "./change-password";
 const menu=[{name:"Overview",icon:ChartBar},{name:"Platform",icon:Buildings},{name:"Reports",icon:ChartLine},{name:"Leads",icon:Users},{name:"Sales",icon:Receipt},{name:"Appointments",icon:CalendarCheck},{name:"Messages",icon:ChatCircle},{name:"Customers",icon:Users},{name:"Cars",icon:Buildings},{name:"Visits",icon:Receipt},{name:"Businesses",icon:Buildings},{name:"Team",icon:Users},{name:"Import & export",icon:UploadSimple},{name:"Settings",icon:Gear},{name:"Profile",icon:UserCircle}];
 const isNetworkFailure=(error:unknown)=>error instanceof TypeError||(error instanceof Error&&["AuthRetryableFetchError","FetchError"].includes(error.name));
+const currentMonthRange=()=>{
+ const today=new Date(),date=(value:Date)=>`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;
+ return {from:`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-01`,to:date(today)};
+};
 export function Application(){
- const [store,setStore]=useState<Store|null>(null),[access,setAccess]=useState<Access|null>(null),[redirecting,setRedirecting]=useState(false),[page,setPage]=useState("Overview"),[role,setRole]=useState<Role>("platform_admin"),[business,setBusiness]=useState("all"),[from,setFrom]=useState(""),[to,setTo]=useState(""),[online,setOnline]=useState(true),[mobile,setMobile]=useState(false),[editing,setEditing]=useState<Entry|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[syncing,setSyncing]=useState(false),[passwordDialog,setPasswordDialog]=useState(false),[notice,setNotice]=useState("");
+ const [store,setStore]=useState<Store|null>(null),[access,setAccess]=useState<Access|null>(null),[redirecting,setRedirecting]=useState(false),[page,setPage]=useState("Overview"),[role,setRole]=useState<Role>("platform_admin"),[business,setBusiness]=useState("all"),[from,setFrom]=useState(()=>currentMonthRange().from),[to,setTo]=useState(()=>currentMonthRange().to),[online,setOnline]=useState(true),[mobile,setMobile]=useState(false),[editing,setEditing]=useState<Entry|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[syncing,setSyncing]=useState(false),[passwordDialog,setPasswordDialog]=useState(false),[notice,setNotice]=useState("");
  const [currentUserId,setCurrentUserId]=useState("");
  const key=useRef(""),latest=useRef<Store|null>(null),syncLock=useRef(false);
  const commit=useCallback(async(s:Store)=>{const userId=key.current;await writeStore(userId,s);if(key.current!==userId)return;latest.current=s;setStore(s);},[]);
@@ -141,10 +145,10 @@ export function Application(){
  {error&&<Alert variant="destructive"><AlertTitle>Action needed</AlertTitle><AlertDescription>{error}<Button variant="outline" onClick={()=>void sync()}>Retry sync</Button></AlertDescription></Alert>}{!online&&<Alert><AlertTitle>You are offline</AlertTitle><AlertDescription>Entries are saved on this device. Server sync retries while this tab is open after you reconnect.</AlertDescription></Alert>}
  <div className="filters">
   {canSelectBusiness&&active!=="Platform"&&<Choice label="Business" value={business} options={[{value:"all",label:isPlatform?"All tenants":"All businesses"},...allowed.map(b=>({value:b.id,label:b.name}))]} onChange={setBusiness}/>}
-  {["Platform","Overview","Leads","Sales","Import & export"].includes(active)&&<>
+  {["Platform","Overview","Reports","Leads","Sales","Import & export"].includes(active)&&<>
    <label className="field">From<Input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
    <label className="field">To<Input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
-   <Button variant="ghost" onClick={()=>{setFrom("");setTo("");setBusiness("all")}}>Reset filters</Button>
+   <Button variant="ghost" onClick={()=>{const range=currentMonthRange();setFrom(range.from);setTo(range.to);setBusiness("all")}}>Reset filters</Button>
   </>}
  </div>
  {["Customers","Cars","Visits"].includes(active)&&automotive.map(b=><section className="stack" key={b.id}>{automotive.length>1&&<h2>{b.name}</h2>}<AutomotivePanel key={`${b.id}-${active}-${currentUserId}`} business={b} page={active} entries={store.entries.filter(e=>e.business_id===b.id)} online={online} role={role} userId={currentUserId}/></section>)}
