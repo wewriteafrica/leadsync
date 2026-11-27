@@ -94,6 +94,19 @@ export function BusinessSettings({
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
+              <Label htmlFor={`business-phone-${draft.id}`}>Phone</Label>
+              <Input
+                id={`business-phone-${draft.id}`}
+                type="tel"
+                value={draft.phone ?? ""}
+                onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
+              />
+              <Label htmlFor={`business-address-${draft.id}`}>Address</Label>
+              <Input
+                id={`business-address-${draft.id}`}
+                value={draft.address ?? ""}
+                onChange={(e) => setDraft({ ...draft, address: e.target.value })}
+              />
               <Choice
                 label="Currency"
                 value={draft.currency}

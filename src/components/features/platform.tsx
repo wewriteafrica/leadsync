@@ -14,7 +14,7 @@ import {Choice} from "./fields";
 import {InviteAdministrator} from "./invite-administrator";
 import {toast} from "sonner";
 
-const blank=(module:Module="leadsync"):Business=>({id:crypto.randomUUID(),name:"",currency:"GHS",timezone:"UTC",module});
+const blank=(module:Module="leadsync"):Business=>({id:crypto.randomUUID(),name:"",currency:"GHS",timezone:"UTC",module,phone:"",address:""});
 const errorText=(e:unknown)=>e instanceof Error?e.message:String(e);
 const sum=(list:Entry[],field:"total_amount"|"amount_paid")=>list.reduce((n,e)=>n+e[field],0);
 
@@ -29,7 +29,7 @@ export function Platform({store,entries,commit}:{store:Store;entries:Entry[];com
   if(!clean.name)throw Error("Enter a business name");
   new Intl.NumberFormat(undefined,{style:"currency",currency:clean.currency});
   new Intl.DateTimeFormat(undefined,{timeZone:clean.timezone});
-  if(backend){const {error}=await backend.from("businesses").upsert({id:clean.id,name:clean.name,currency:clean.currency,timezone:clean.timezone,module:clean.module},{onConflict:"id"});if(error)throw error;}
+  if(backend){const {error}=await backend.from("businesses").upsert({id:clean.id,name:clean.name,currency:clean.currency,timezone:clean.timezone,module:clean.module,phone:clean.phone??"",address:clean.address??""},{onConflict:"id"});if(error)throw error;}
   await commit({...store,businesses:existing(b)?store.businesses.map(x=>x.id===b.id?clean:x):[...store.businesses,clean]});
  }
 
@@ -74,6 +74,10 @@ export function Platform({store,entries,commit}:{store:Store;entries:Entry[];com
    <form className="stack" onSubmit={async e=>{e.preventDefault();setBusy(true);setError("");try{await save(editing);toast.success("Business saved");setEditing(null);}catch(x){setError(errorText(x))}finally{setBusy(false)}}}>
     <Label htmlFor="tenant-name">Business name</Label>
     <Input id="tenant-name" required value={editing.name} onChange={e=>setEditing({...editing,name:e.target.value})}/>
+    <Label htmlFor="tenant-phone">Phone</Label>
+    <Input id="tenant-phone" type="tel" value={editing.phone??""} onChange={e=>setEditing({...editing,phone:e.target.value})}/>
+    <Label htmlFor="tenant-address">Address</Label>
+    <Input id="tenant-address" value={editing.address??""} onChange={e=>setEditing({...editing,address:e.target.value})}/>
     <Choice label="Currency" value={editing.currency} options={["GHS","USD","GBP","EUR","NGN","INR","AED"]} onChange={currency=>setEditing({...editing,currency})}/>
     <Choice label="Timezone" value={editing.timezone} options={["UTC","America/New_York","America/Chicago","Europe/London","Africa/Lagos","Africa/Accra","Asia/Dubai","Asia/Kolkata"]} onChange={timezone=>setEditing({...editing,timezone})}/>
     <Choice label="Product" value={editing.module} options={[{value:"leadsync",label:"LeadSync (default)"},{value:"hms",label:"Clinic / HMS"},{value:"automotive",label:"Automotive"}]} onChange={v=>setEditing({...editing,module:v as Module})}/>
