@@ -3,9 +3,9 @@
 begin;
 create schema if not exists automotive_private;
 revoke all on schema automotive_private from public,anon,authenticated;
-alter table public.businesses drop constraint businesses_module_check;
+alter table public.businesses drop constraint if exists businesses_module_check;
 alter table public.businesses add constraint businesses_module_check check (module in ('leadsync','hms','automotive'));
-create table public.automotive_workspaces (
+create table if not exists public.automotive_workspaces (
  business_id uuid primary key references public.businesses(id) on delete cascade,
  state jsonb not null default '{"customers":[],"cars":[],"visits":[],"commands":[],"convertedLeads":[]}'::jsonb,
  revision bigint not null default 0,
@@ -18,7 +18,7 @@ alter table public.automotive_workspaces enable row level security;
 revoke all on public.automotive_workspaces from public,anon,authenticated;
 grant all on public.automotive_workspaces to service_role;
 -- Only the authenticated server API can read or mutate customer/car documents.
-create function automotive_private.provision_automotive() returns trigger
+create or replace function automotive_private.provision_automotive() returns trigger
 language plpgsql security definer set search_path='' as $$
 begin
  if TG_OP='UPDATE' then
@@ -31,15 +31,16 @@ begin
  return new;
 end $$;
 revoke execute on function automotive_private.provision_automotive() from public,anon,authenticated;
+drop trigger if exists businesses_automotive on public.businesses;
 create trigger businesses_automotive after insert or update of module on public.businesses
  for each row execute function automotive_private.provision_automotive();
 insert into public.automotive_workspaces(business_id) select id from public.businesses where module='automotive' on conflict do nothing;
-alter table public.leads add column vehicle jsonb;
-alter table public.sales add column vehicle jsonb;
+alter table public.leads add column if not exists vehicle jsonb;
+alter table public.sales add column if not exists vehicle jsonb;
 -- Snapshots preserve the car description on old records. Leads capture the
 -- person only, so their vehicle is optional; a car is required on a sale and
 -- must reference a registered car and customer within the same tenant.
-create function automotive_private.validate_automotive_record() returns trigger
+create or replace function automotive_private.validate_automotive_record() returns trigger
 language plpgsql security definer set search_path='' as $$
 declare product text; car jsonb; customer jsonb;
 begin
@@ -74,6 +75,8 @@ begin
  return new;
 end $$;
 revoke execute on function automotive_private.validate_automotive_record() from public,anon,authenticated;
+drop trigger if exists leads_automotive on public.leads;
 create trigger leads_automotive before insert or update on public.leads for each row execute function automotive_private.validate_automotive_record();
+drop trigger if exists sales_automotive on public.sales;
 create trigger sales_automotive before insert or update on public.sales for each row execute function automotive_private.validate_automotive_record();
 commit;
