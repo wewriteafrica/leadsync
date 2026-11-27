@@ -23,7 +23,7 @@ export async function sendAppointment(appt:Appointment){
  if(!backend)throw Error("Server is not connected; this booking remains on this device");
  const {data:{user}}=await backend.auth.getUser();if(!user)throw Error("Sign in again to sync your bookings");
  const createdBy=!appt.created_by?user.id:appt.created_by;
- const {error}=await backend.from("appointments").upsert({id:appt.id,business_id:appt.business_id,customer_name:appt.customer_name,phone:appt.phone,service:appt.service,date_time:appt.date_time,status:appt.status,notes:appt.notes,created_by:createdBy},{onConflict:"id"});
+ const {error}=await backend.from("appointments").upsert({id:appt.id,business_id:appt.business_id,customer_name:appt.customer_name,phone:appt.phone,service:appt.service,date_time:appt.date_time,status:appt.status,notes:appt.notes,lead_id:appt.lead_id??null,created_by:createdBy},{onConflict:"id"});
  if(error)throw error;
 }
 export async function sendEntry(entry:Entry){
