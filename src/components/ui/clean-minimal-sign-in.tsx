@@ -2,9 +2,12 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import { Eye, EyeOff, LogIn, Lock, Mail } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 
 export type SignInValues = { email: string; password: string };
+
+const field =
+  "h-11 w-full rounded-lg border border-input bg-white pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground/80 transition-colors focus:border-primary focus:outline-none focus:ring-3 focus:ring-primary/15 aria-invalid:border-destructive";
 
 export function SignIn2({
   onSubmit,
@@ -54,74 +57,142 @@ export function SignIn2({
   }
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-white rounded-xl z-1">
-      <div className="w-full max-w-sm bg-gradient-to-b from-sky-50/50 to-white rounded-3xl shadow-xl p-8 flex flex-col items-center border border-blue-100 text-black">
-        <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-white mb-6 shadow-lg">
-          <LogIn className="w-7 h-7 text-black" />
+    <div className="grid min-h-dvh w-full bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <aside className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col">
+        <div className="flex items-center gap-3 text-xl font-semibold tracking-tight">
+          <span className="grid size-9 place-items-center rounded-lg bg-white/15">
+            <ArrowUpRight className="size-5" strokeWidth={2.5} />
+          </span>
+          LeadSync
         </div>
-        <h2 className="text-2xl font-semibold mb-2 text-center">
-          {recover ? "Reset your password" : "Sign in with email"}
-        </h2>
-        <p className="text-gray-500 text-sm mb-6 text-center">
-          {recover
-            ? "We will email you a link to choose a new password."
-            : "Sign in to your LeadSync workspace."}
+        <div className="mt-auto max-w-md">
+          <p className="text-3xl leading-tight font-semibold tracking-tight text-balance">
+            Every lead, sale and appointment in one place.
+          </p>
+          <p className="mt-4 text-[15px] leading-6 text-white/75">
+            Capture inquiries, record payments and see how your business is
+            doing, even when the connection drops.
+          </p>
+        </div>
+        <p className="mt-12 text-xs text-white/60">
+          © {new Date().getFullYear()} LeadSync
         </p>
-        <form className="w-full flex flex-col gap-3" onSubmit={handleSubmit} noValidate>
-          <div className="relative">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <Mail className="w-4 h-4" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-32 -right-32 size-96 rounded-full bg-white/[0.06]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-10 bottom-24 size-56 rounded-full bg-white/[0.05]"
+        />
+      </aside>
+
+      <main className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-10 flex items-center gap-3 text-xl font-semibold tracking-tight lg:hidden">
+            <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground">
+              <ArrowUpRight className="size-5" strokeWidth={2.5} />
             </span>
-            <input
-              placeholder="Email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              aria-label="Email address"
-              className="w-full pl-10 pr-3 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-gray-50 text-black text-sm"
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setLocalError("");
-              }}
-            />
+            LeadSync
           </div>
-          {!recover && (
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-                <Lock className="w-4 h-4" />
+
+          <h1 className="text-2xl leading-8 font-semibold tracking-tight">
+            {recover ? "Reset your password" : "Welcome back"}
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {recover
+              ? "Enter your account email and we will send you a link to choose a new password."
+              : "Sign in with the email and password your administrator set up for you."}
+          </p>
+
+          <form
+            className="mt-8 flex flex-col gap-4"
+            onSubmit={handleSubmit}
+            noValidate
+          >
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Email
+              <span className="relative">
+                <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  placeholder="you@business.com"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  aria-invalid={!!message && !email.trim() ? true : undefined}
+                  className={field}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setLocalError("");
+                  }}
+                />
               </span>
-              <input
-                placeholder="Password"
-                type={visible ? "text" : "password"}
-                autoComplete="current-password"
-                value={password}
-                aria-label="Password"
-                className="w-full pl-10 pr-10 py-2 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-blue-200 bg-gray-50 text-black text-sm"
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  setLocalError("");
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setVisible((value) => !value)}
-                aria-label={visible ? "Hide password" : "Show password"}
-                aria-pressed={visible}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-200 rounded"
+            </label>
+
+            {!recover && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="sign-in-password" className="text-sm font-medium">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setLocalError("");
+                      onForgotPassword?.();
+                    }}
+                    className="rounded text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <span className="relative">
+                  <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    id="sign-in-password"
+                    placeholder="Enter your password"
+                    type={visible ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    className={`${field} pr-11`}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setLocalError("");
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setVisible((value) => !value)}
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    aria-pressed={visible}
+                    className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </span>
+              </div>
+            )}
+
+            {message && (
+              <p
+                role="alert"
+                className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
               >
-                {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          )}
-          <div className="w-full flex items-start justify-between gap-2 min-h-5">
-            {message ? (
-              <p role="alert" className="text-sm text-red-500 text-left">
                 {message}
               </p>
-            ) : (
-              <span />
             )}
-            {recover ? (
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 focus-visible:ring-3 focus-visible:ring-primary/30 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {busy && <Loader2 className="size-4 animate-spin" />}
+              {busy ? "Please wait…" : recover ? "Send reset link" : "Sign in"}
+            </button>
+
+            {recover && (
               <button
                 type="button"
                 disabled={busy}
@@ -129,34 +200,20 @@ export function SignIn2({
                   setLocalError("");
                   onBackToSignIn?.();
                 }}
-                className="text-xs hover:underline font-medium shrink-0"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground"
               >
-                Back to sign in
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setLocalError("");
-                  onForgotPassword?.();
-                }}
-                className="text-xs hover:underline font-medium shrink-0"
-              >
-                Forgot password?
+                ← Back to sign in
               </button>
             )}
-          </div>
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full bg-gradient-to-b from-gray-700 to-gray-900 text-white font-medium py-2 rounded-xl shadow hover:brightness-105 cursor-pointer transition disabled:opacity-60 disabled:cursor-not-allowed mt-1"
-          >
-            {busy ? "Please wait…" : recover ? "Send recovery email" : "Sign in"}
-          </button>
-        </form>
-        {footer}
-      </div>
+          </form>
+
+          {footer}
+
+          <p className="mt-10 text-xs leading-5 text-muted-foreground">
+            Need an account? Ask your business administrator to invite you.
+          </p>
+        </div>
+      </main>
     </div>
   );
 }

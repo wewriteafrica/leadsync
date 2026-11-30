@@ -12,6 +12,7 @@ import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from "@/compon
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import {Choice} from "./fields";
 import {InviteAdministrator} from "./invite-administrator";
+import {SearchInput} from "@/components/ui/search-input";
 import {toast} from "sonner";
 
 const blank=(module:Module="leadsync"):Business=>({id:crypto.randomUUID(),name:"",currency:"GHS",timezone:"UTC",module,phone:"",address:""});
@@ -20,7 +21,7 @@ const sum=(list:Entry[],field:"total_amount"|"amount_paid")=>list.reduce((n,e)=>
 
 export function Platform({store,entries,commit}:{store:Store;entries:Entry[];commit:(s:Store)=>Promise<void>}){
  const [editing,setEditing]=useState<Business|null>(null),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
- const [inviting,setInviting]=useState<Business|null>(null);
+ const [inviting,setInviting]=useState<Business|null>(null),[query,setQuery]=useState("");
  const existing=(b:Business)=>store.businesses.some(x=>x.id===b.id);
  const open=(b:Business)=>{setError("");setConfirm(false);setEditing(b)};
 
@@ -43,31 +44,26 @@ export function Platform({store,entries,commit}:{store:Store;entries:Entry[];com
  }
 
  const businesses=store.businesses;
+ const shown=businesses.filter(b=>b.name.toLowerCase().includes(query.trim().toLowerCase()));
  const leads=entries.filter(e=>e.kind==="lead"),sales=entries.filter(e=>e.kind==="sale");
  const per=(b:Business,kind:"lead"|"sale")=>entries.filter(e=>e.business_id===b.id&&e.kind===kind);
  const revenue=[...new Set(businesses.map(b=>b.currency))].map(c=>{const rows=sales.filter(e=>businesses.find(b=>b.id===e.business_id)?.currency===c);return rows.length?money(sum(rows,"amount_paid"),c):"";}).filter(Boolean).join(" · ")||"—";
 
  return <>
   {error&&<p role="alert" className="error">{error}</p>}
-  <div className="actions"><Button onClick={()=>open(blank())}><Plus/>Add business</Button></div>
   <section className="metrics" aria-label="Business metrics">
    {[["Tenants",String(businesses.length),`${businesses.filter(b=>b.module==="hms").length} on Clinic / HMS`],["Leads",String(leads.length),"Across every tenant"],["Sales",String(sales.length),"Across every tenant"],["Revenue collected",revenue,"Payments received"]].map(([label,value,help])=><Card key={label}><CardContent><p className="muted">{label}</p><p className="metric-value">{value}</p><p className="caption-5">{help}</p></CardContent></Card>)}
   </section>
   <Card>
-   <CardHeader><CardTitle>Tenants</CardTitle><CardDescription>Choose the product each business runs and open its settings.</CardDescription></CardHeader>
-   <CardContent className="stack">
-    {businesses.map(b=><div className="performance" key={b.id}><span className="business-avatar">{b.name[0]??"?"}</span><div><strong>{b.name}</strong><p className="muted">{b.currency} · {b.timezone}</p></div><Badge variant={b.module==="hms"?"secondary":"outline"}>{b.module==="hms"?"Clinic / HMS":b.module==="automotive"?"Automotive":"LeadSync"}</Badge><div className="actions"><Button variant="ghost" size="sm" onClick={()=>open(b)}>Manage</Button></div></div>)}
-    {!businesses.length&&<p className="muted">No tenants yet. Add the first business to get started.</p>}
-   </CardContent>
-  </Card>
-  <Card>
-   <CardHeader><CardTitle>Tenant report</CardTitle><CardDescription>Activity for the selected date range.</CardDescription></CardHeader>
+   <CardHeader><CardTitle>Businesses</CardTitle><CardDescription>Every tenant, the product it runs and its activity for the selected dates.</CardDescription>
+    <div className="table-controls"><SearchInput className="table-search" aria-label="Search businesses" placeholder="Search businesses…" value={query} onChange={e=>setQuery(e.target.value)}/><Button className="ml-auto" onClick={()=>open(blank())}><Plus/>Add business</Button></div>
+   </CardHeader>
    <CardContent>
     <Table>
-     <TableHeader><TableRow>{["Tenant","Product","Leads","Sales","Sale value","Collected"].map(h=><TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader>
-     <TableBody>{businesses.map(b=>{const rows=per(b,"sale");return <TableRow key={b.id}><TableCell><strong>{b.name}</strong></TableCell><TableCell><Badge variant={b.module==="hms"?"secondary":"outline"}>{b.module==="hms"?"HMS":b.module==="automotive"?"Automotive":"LeadSync"}</Badge></TableCell><TableCell>{per(b,"lead").length}</TableCell><TableCell>{rows.length}</TableCell><TableCell>{money(sum(rows,"total_amount"),b.currency)}</TableCell><TableCell>{money(sum(rows,"amount_paid"),b.currency)}</TableCell></TableRow>})}</TableBody>
+     <TableHeader><TableRow>{["Business","Product","Leads","Sales","Sale value","Collected",""].map((h,i)=><TableHead key={i} className={i>=2&&i<=5?"text-right":undefined}>{h}</TableHead>)}</TableRow></TableHeader>
+     <TableBody>{shown.map(b=>{const rows=per(b,"sale");return <TableRow key={b.id}><TableCell><div className="flex items-center gap-3"><span className="business-avatar size-8! rounded-lg! text-xs">{b.name[0]?.toUpperCase()??"?"}</span><div><strong>{b.name}</strong><p className="muted">{b.currency} · {b.timezone}</p></div></div></TableCell><TableCell><Badge variant={b.module==="hms"?"secondary":"outline"}>{b.module==="hms"?"Clinic / HMS":b.module==="automotive"?"Automotive":"LeadSync"}</Badge></TableCell><TableCell className="text-right">{per(b,"lead").length}</TableCell><TableCell className="text-right">{rows.length}</TableCell><TableCell className="text-right">{money(sum(rows,"total_amount"),b.currency)}</TableCell><TableCell className="text-right">{money(sum(rows,"amount_paid"),b.currency)}</TableCell><TableCell className="text-right"><Button variant="ghost" size="sm" onClick={()=>open(b)}>Manage</Button></TableCell></TableRow>})}</TableBody>
     </Table>
-    {!businesses.length&&<p className="muted">Nothing to report yet.</p>}
+    {!shown.length&&<div className="empty"><h3>{businesses.length?"No matches":"No businesses yet"}</h3><p className="muted">{businesses.length?"Try another name.":"Add the first business to get started."}</p></div>}
    </CardContent>
   </Card>
   {editing&&<Dialog open onOpenChange={o=>!o&&setEditing(null)}><DialogContent><DialogHeader><DialogTitle>{existing(editing)?"Manage business":"New business"}</DialogTitle><DialogDescription>Name, currency, timezone and product apply to this tenant.</DialogDescription></DialogHeader>

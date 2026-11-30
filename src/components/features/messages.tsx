@@ -145,8 +145,8 @@ export function MessagesWorkspace({
           )}
           {role === "client_admin" && (
             <p className="caption-5">
-              Templates must be approved in the tenant’s Meta WhatsApp Business
-              account before live sending is enabled.
+              Message templates must be approved in your Meta WhatsApp Business
+              account before they can be sent.
             </p>
           )}
         </CardContent>
