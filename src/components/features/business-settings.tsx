@@ -178,24 +178,6 @@ export function BusinessSettings({
         </Card>
       </TabsContent>
       <TabsContent value="integrations">
-        <Card>
-          <CardHeader>
-            <CardTitle>Integrations</CardTitle>
-            <CardDescription>
-              Connect external services when they are configured for this
-              business.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="stack">
-            <div>
-              <strong>Google Sheets</strong>
-              <p className="muted">
-                Not connected. A secure server integration is required before
-                records can be sent to Sheets.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
         <WhatsAppSetup businessId={business.id} businessName={business.name} />
       </TabsContent>
     </Tabs>
@@ -289,24 +271,15 @@ function WhatsAppSetup({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>WhatsApp Cloud API</CardTitle>
+        <CardTitle>WhatsApp</CardTitle>
         <CardDescription>
           Verify a Meta business phone number for {businessName}.
         </CardDescription>
       </CardHeader>
       <CardContent className="stack">
         <p className="muted">
-          Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_GRAPH_API_VERSION in the server
-          environment. The access token stays on the server and must have
-          permission to access this phone number. Find the ID in{" "}
-          <a
-            href="https://developers.facebook.com/documentation/business-messaging/whatsapp/business-phone-numbers/phone-numbers"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Meta’s phone number documentation
-          </a>
-          .
+          Enter the phone number ID from your Meta WhatsApp Business account
+          (WhatsApp Manager → Phone numbers).
         </p>
         {loading ? (
           <p role="status" className="muted">
@@ -321,8 +294,8 @@ function WhatsAppSetup({
         )}
         {!serverConfigured && (
           <p className="muted">
-            Server credentials are not configured. Add the required variables to
-            the deployment environment and restart the app.
+            WhatsApp messaging is not enabled for this platform yet. Ask your
+            platform owner to turn it on.
           </p>
         )}
         {error && (

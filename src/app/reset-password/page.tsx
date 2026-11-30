@@ -1,19 +1,19 @@
 "use client";
 import Link from "next/link";
 import {useState} from "react";
-import {Lock} from "lucide-react";
+import {ArrowUpRight} from "lucide-react";
 import {backend} from "@/lib/backend";
 import {PasswordInput} from "@/components/ui/password-input";
 
 export default function Reset(){
  const [message,setMessage]=useState(""),[done,setDone]=useState(false),[busy,setBusy]=useState(false);
- return <div className="min-h-screen w-full flex items-center justify-center bg-white p-6">
-  <div className="w-full max-w-sm bg-gradient-to-b from-sky-50/50 to-white rounded-3xl shadow-xl p-8 flex flex-col items-center border border-blue-100 text-black">
-   <div className="flex items-center justify-center w-14 h-14 rounded-2xl bg-white mb-6 shadow-lg">
-    <Lock className="w-7 h-7 text-black" aria-hidden="true"/>
+ return <div className="min-h-dvh w-full flex items-center justify-center bg-background p-6">
+  <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 shadow-sm">
+   <div className="mb-8 flex items-center gap-3 text-xl font-semibold tracking-tight">
+    <span className="grid size-9 place-items-center rounded-lg bg-primary text-primary-foreground"><ArrowUpRight className="size-5" strokeWidth={2.5} aria-hidden="true"/></span>LeadSync
    </div>
-   <h1 className="text-2xl font-semibold mb-2 text-center">Set a new password</h1>
-   <p className="text-gray-500 text-sm mb-6 text-center">Choose at least 12 characters. You can sign in with it straight away.</p>
+   <h1 className="text-2xl font-semibold mb-2">Set a new password</h1>
+   <p className="text-muted-foreground text-sm mb-6">Choose at least 12 characters. You can sign in with it straight away.</p>
    <form className="w-full flex flex-col gap-3" noValidate onSubmit={async e=>{
     e.preventDefault();
     if(!backend){setMessage("Authentication is not connected.");return;}
@@ -30,13 +30,14 @@ export default function Reset(){
    }}>
     <label htmlFor="new-password" className="sr-only">New password</label>
     <PasswordInput id="new-password" type="password" name="password" minLength={12} required autoComplete="new-password" placeholder="New password" aria-label="New password"/>
-    {message&&<p role="alert" className="text-sm text-red-500">{message}</p>}
+    {message&&<p role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">{message}</p>}
     {done
-     ? <p role="status" className="text-sm text-gray-700">Password updated. You can sign in with your new password.</p>
-     : <button type="submit" disabled={busy} className="w-full bg-gradient-to-b from-gray-700 to-gray-900 text-white font-medium py-2 rounded-xl shadow hover:brightness-105 cursor-pointer transition disabled:opacity-60 disabled:cursor-not-allowed">{busy?"Updating…":"Update password"}</button>}
+     ? <p role="status" className="rounded-lg border border-primary/20 bg-accent px-3 py-2 text-sm text-accent-foreground">Password updated. You can sign in with your new password.</p>
+     : <button type="submit" disabled={busy} className="h-11 w-full rounded-lg bg-primary text-sm font-medium text-primary-foreground shadow-sm transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60">{busy?"Updating…":"Update password"}</button>}
    </form>
-   <Link href="/" className="mt-5 text-xs font-medium hover:underline">Return to sign in</Link>
-   {done&&<Link href="/" className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg border border-gray-200 bg-white text-sm font-medium hover:bg-gray-50">Go to sign in</Link>}
+   {done
+    ?<Link href="/" className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90">Go to sign in</Link>
+    :<Link href="/" className="mt-5 block text-center text-sm font-medium text-muted-foreground hover:text-foreground">← Back to sign in</Link>}
   </div>
  </div>;
 }

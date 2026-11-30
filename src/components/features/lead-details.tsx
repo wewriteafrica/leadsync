@@ -23,7 +23,7 @@ export function LeadDetails({entry, business, showBusiness, onClose, onConvert}:
       ["Car model", entry.vehicle.model],
       ["Registration number", entry.vehicle.registration],
     ] : []),
-    ["Storage", entry.sync === "device" ? "Saved on this device" : entry.sync === "server" ? "Saved to server" : "Synced to Sheets"],
+    ["Sync", entry.sync === "device" ? "Waiting to upload" : "Saved"],
   ];
   return <Dialog open onOpenChange={open => !open && onClose()}>
     <DialogContent className="sm:max-w-xl max-h-[90dvh] overflow-y-auto">

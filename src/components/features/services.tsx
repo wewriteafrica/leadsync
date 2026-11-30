@@ -6,6 +6,8 @@ import {Input} from "@/components/ui/input";
 import {Label} from "@/components/ui/label";
 import {Card,CardHeader,CardTitle,CardDescription,CardContent} from "@/components/ui/card";
 import {Choice} from "./fields";
+import {Badge} from "@/components/ui/badge";
+import {Table,TableHeader,TableHead,TableRow,TableBody,TableCell} from "@/components/ui/table";
 export type Service={id:string;name:string;active:boolean};
 export function ServiceEditor({services,save}:{services:Service[];save:(s:Service)=>Promise<void>}){
  const [editing,setEditing]=useState<Service|null>(null),[name,setName]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");const fieldId=useId();
@@ -14,7 +16,7 @@ export function ServiceEditor({services,save}:{services:Service[];save:(s:Servic
  <form className="stack" onSubmit={e=>{e.preventDefault();const clean=name.trim();if(!clean){setError("Enter a service name.");return}void persist({id:editing?.id??crypto.randomUUID(),name:clean,active:editing?.active??true})}}><Label htmlFor={fieldId}>Service name</Label><Input id={fieldId} value={name} onChange={e=>setName(e.target.value)} required maxLength={120} disabled={busy}/><div className="actions wrap"><Button type="submit" disabled={busy}>{busy?"Saving…":editing?"Save service":"Add service"}</Button>{editing&&<Button type="button" variant="outline" disabled={busy} onClick={()=>{setEditing(null);setName("")}}>Cancel edit</Button>}</div></form>
  {error&&<p role="alert" className="error">{error}</p>}
  {!services.length&&<p className="muted">Add your first service to make it available when recording services.</p>}
- {services.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-3"><span className="min-w-0 break-words">{s.name}{!s.active&&" · Inactive"}</span><div className="actions wrap"><Button variant="outline" disabled={busy} onClick={()=>{setEditing(s);setName(s.name)}}>Edit</Button><Button variant="ghost" disabled={busy} onClick={()=>void persist({...s,active:!s.active})}>{s.active?"Deactivate":"Activate"}</Button></div></div>)}
+ {services.length>0&&<Table><TableHeader><TableRow><TableHead>Service</TableHead><TableHead>Status</TableHead><TableHead/></TableRow></TableHeader><TableBody>{services.map(s=><TableRow key={s.id}><TableCell><strong>{s.name}</strong></TableCell><TableCell><Badge variant={s.active?"secondary":"outline"}>{s.active?"Active":"Inactive"}</Badge></TableCell><TableCell className="text-right"><Button variant="ghost" size="sm" disabled={busy} onClick={()=>{setEditing(s);setName(s.name)}}>Edit</Button><Button variant="ghost" size="sm" disabled={busy} onClick={()=>void persist({...s,active:!s.active})}>{s.active?"Deactivate":"Activate"}</Button></TableCell></TableRow>)}</TableBody></Table>}
  </CardContent></Card>;
 }
 function useServices(businessId:string){
