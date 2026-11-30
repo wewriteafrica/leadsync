@@ -5,6 +5,16 @@ Next.js App Router, React, TypeScript, Tailwind and existing shadcn Base UI comp
 ## Run
 `npm install`, then `npm run dev`. Open http://localhost:3000. `npm run lint`, `npx tsc --noEmit`, and `npm run build` validate the app.
 
+## Install on a Windows laptop (desktop icon, starts at sign-in)
+1. Install Node.js LTS (20 or newer) from https://nodejs.org.
+2. Copy the project folder to the laptop (or `git clone` it), for example to `C:\LeadSync`.
+3. Copy `.env.local` from a computer that already runs LeadSync into that folder. It is not in git and holds the Supabase keys, so copy it by USB or another private channel, never by email or chat.
+4. Double-click `scripts\install-leadsync.cmd`. It installs packages, builds the app, adds a **LeadSync** icon to the desktop, adds **LeadSync server** to Windows Startup, and starts LeadSync. Sign in once online on that laptop so it can work offline later.
+
+The icon opens LeadSync in its own window (http://localhost:3000) and starts the server first if needed; after a code update it rebuilds automatically. Close the minimized **LeadSync server** window to stop it. Run `scripts\install-leadsync.cmd -NoAutoStart` to skip starting at sign-in, or `-Uninstall` to remove both shortcuts. Port 3000 must be free (do not run `npm run dev` at the same time).
+
+`.env.local` with `SUPABASE_SERVICE_ROLE_KEY` gives full access to every tenant's data. Any laptop that runs the server holds that key: only install it on a computer you control. For a client's own computer, deploy the app to a hosted URL instead and install that site from the browser (Edge: Apps > Install this site as an app), which gives the same desktop icon and offline support without the key on their machine.
+
 ## Current behavior
 Supabase must be configured for authentication and workspace access. LeadSync caches authenticated workspace data in IndexedDB for reconnect sync.
 
