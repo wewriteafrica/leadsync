@@ -14,6 +14,7 @@ export async function writeAccess(key:string,data:AccessSnapshot){const db=await
 // the commands the server has not seen yet, so recording keeps working offline
 // and reconciles by replay (the server dedups by command id).
 export type AutoFailure={command:AutoCommand;status:number;reason:string};
-export type AutoCache={state:AutoState;services:Service[];outbox:AutoCommand[];failed?:AutoFailure[]};
+// waits: when each queued command was first told its lead is not on the server yet.
+export type AutoCache={state:AutoState;services:Service[];outbox:AutoCommand[];failed?:AutoFailure[];waits?:Record<string,string>};
 export async function readAutoCache(userKey:string,businessId:string):Promise<AutoCache|undefined>{const db=await open();return new Promise((resolve,reject)=>{const tx=db.transaction("state");const r=tx.objectStore("state").get(`${userKey}:auto:${businessId}`);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);tx.oncomplete=()=>db.close();});}
 export async function writeAutoCache(userKey:string,businessId:string,data:AutoCache){const db=await open();return new Promise<void>((resolve,reject)=>{const tx=db.transaction("state","readwrite");tx.objectStore("state").put(data,`${userKey}:auto:${businessId}`);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);});}

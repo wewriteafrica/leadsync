@@ -20,7 +20,15 @@ async function handle(request:Request){
  try{
   const raw=await request.text();if(raw.length>20000)return reply({error:'Request too large.'},413);
   const command=commandSchema.parse(JSON.parse(raw));let lead;
-  if(command.type==='lead.convert'){let lookup=db.from('leads').select('id,customer_name,phone').eq('business_id',businessId).eq('id',command.data.leadId);if(member.data.role==='receptionist')lookup=lookup.eq('created_by',user.id);const found=await lookup.single();if(found.error)return reply({error:'Sync this lead before converting it.'},400);lead=found.data}
+  if(command.type==='lead.convert'){
+   // 425 only for a lead that is not on the server yet (it may still be uploading
+   // from an offline device); database failures and access denials are not retryable.
+   const found=await db.from('leads').select('id,customer_name,phone,created_by').eq('business_id',businessId).eq('id',command.data.leadId).maybeSingle();
+   if(found.error)return reply({error:'Could not look up the lead. Try again shortly.'},503);
+   if(!found.data)return reply({error:'The lead has not reached the server yet. The conversion will be retried after it uploads.'},425);
+   if(member.data.role==='receptionist'&&found.data.created_by!==user.id)return reply({error:'You can only convert leads you recorded.'},403);
+   lead={id:found.data.id,customer_name:found.data.customer_name,phone:found.data.phone};
+  }
   const state=workspace.data.state as AutoState,next=applyAuto(state,command,{id:user.id,role:member.data.role},catalogue.data,lead);
   if(next!==state){const saved=await db.from('automotive_workspaces').update({state:next,revision:workspace.data.revision+1}).eq('business_id',businessId).eq('revision',workspace.data.revision).select('revision').maybeSingle();if(saved.error)return reply({error:'Could not save automotive records.'},503);if(!saved.data)return reply({error:'Another staff member changed these records. Refresh and retry; your form is still open.'},409)}
   return reply({state:next,services:catalogue.data});
