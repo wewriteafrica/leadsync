@@ -50,8 +50,14 @@ function Get-LeadSyncServerProcess {
 function Stop-LeadSyncServer {
   $process = Get-LeadSyncServerProcess
   if (-not $process) { return }
-  $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ParentProcessId)"
-  $target = if ($parent -and $parent.Name -eq 'cmd.exe' -and $parent.CommandLine -match 'LeadSync server') { $parent.ProcessId } else { $process.ProcessId }
+  # The server runs under npx inside the "LeadSync server" window: walk up to
+  # that window so closing it ends the whole tree instead of leaving it empty.
+  $target = $process.ProcessId
+  $ancestor = $process
+  for ($i = 0; $i -lt 5 -and $ancestor; $i++) {
+    $ancestor = Get-CimInstance Win32_Process -Filter "ProcessId=$($ancestor.ParentProcessId)"
+    if ($ancestor -and $ancestor.Name -eq 'cmd.exe' -and $ancestor.CommandLine -match 'LeadSync server') { $target = $ancestor.ProcessId; break }
+  }
   taskkill /PID $target /T /F | Out-Null
   for ($i = 0; $i -lt 20 -and (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
 }
