@@ -12,6 +12,8 @@ async function handle(request: Request) {
   if (!token) return reply({ error: 'Sign in to continue.' }, 401);
   const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: { user }, error: authError } = await auth.auth.getUser(token);
+  // A dropped connection is not an expired session.
+  if (authError?.name === 'AuthRetryableFetchError') return reply({ error: 'The server could not be reached. Check your connection and try again.' }, 503);
   if (authError || !user) return reply({ error: 'Your session has expired. Sign in again.' }, 401);
   const db = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
   const membership = await db.from('hms_members').select('clinic_id, role, doctor_id, display_name').eq('user_id', user.id).eq('active', true).maybeSingle();

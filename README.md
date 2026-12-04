@@ -5,6 +5,16 @@ Next.js App Router, React, TypeScript, Tailwind and existing shadcn Base UI comp
 ## Run
 `npm install`, then `npm run dev`. Open http://localhost:3000. `npm run lint`, `npx tsc --noEmit`, and `npm run build` validate the app.
 
+## Install on a Windows laptop (desktop icon, starts at sign-in)
+1. Install Node.js LTS (20 or newer) from https://nodejs.org.
+2. Copy the project folder to the laptop (or `git clone` it), for example to `C:\LeadSync`.
+3. Copy `.env.local` from a computer that already runs LeadSync into that folder. It is not in git and holds the Supabase keys, so copy it by USB or another private channel, never by email or chat.
+4. Double-click `scripts\install-leadsync.cmd`. It installs packages, builds the app, adds a **LeadSync** icon to the desktop, adds **LeadSync server** to Windows Startup, and starts LeadSync. Sign in once online on that laptop so it can work offline later.
+
+The icon opens LeadSync in its own window (http://localhost:3000) and starts the server first if needed; after a code update it rebuilds automatically. Close the minimized **LeadSync server** window to stop it. Run `scripts\install-leadsync.cmd -NoAutoStart` to skip starting at sign-in, or `-Uninstall` to remove both shortcuts. Port 3000 must be free (do not run `npm run dev` at the same time).
+
+`.env.local` with `SUPABASE_SERVICE_ROLE_KEY` gives full access to every tenant's data. Any laptop that runs the server holds that key: only install it on a computer you control. For a client's own computer, deploy the app to a hosted URL instead and install that site from the browser (Edge: Apps > Install this site as an app), which gives the same desktop icon and offline support without the key on their machine.
+
 ## Current behavior
 Supabase must be configured for authentication and workspace access. LeadSync caches authenticated workspace data in IndexedDB for reconnect sync.
 
@@ -28,6 +38,9 @@ The original migration is preserved. Review and apply 202611090002_scoped_access
 Apply every file in `supabase/migrations` in filename order. `202611260001_whatsapp_messaging.sql` adds `whatsapp_consent` / `whatsapp_consent_at` to leads and sales plus the messaging tables; without it every record save is rejected with a schema-cache error, and the app reports that the workspace is missing the WhatsApp consent update.
 
 IndexedDB stores are separated by authenticated user ID. Each successful online load also stores the role and product access it verified, valid for 30 days, so a cold start without a connection opens the same account from the device copy. A device that has never loaded the workspace online cannot open offline, and signing out removes that device door. Entries keep their UUID during retries and are upserted on the server by primary key. This prevents duplicate rows after uncertain network responses. Edits use last write wins; multi-device conflict resolution is not implemented. Do not use shared browser profiles for sensitive data. Clearing browser storage deletes unsynced records.
+
+## Invoices
+Every sale has an **Invoice** button that opens a print-ready invoice (print it, or choose "Save as PDF" as the printer). Printing needs no connection. Run `supabase/migrations/202612020001_invoice_numbers.sql` once to turn on running numbers per business (INV-0001, INV-0002). The database assigns the number when the sale uploads, so a sale still on the device prints as a draft. Before the migration has run, every invoice prints as a draft and sales save as usual. The invoice always reflects the sale as it is now; editing a sale keeps its number. There are no tax lines.
 
 ## Roles
 

@@ -5,6 +5,8 @@ import type {Role} from '@/lib/model';
 
 export type OfflineResult={state:AutoState;services:Service[];outbox:AutoCommand[];failed:AutoFailure[];offline:boolean;hasLocalCopy:boolean;errors:string[]};
 
+// How long a conversion may wait for its lead before it is set aside for review.
+const LEAD_WAIT_MS=24*60*60*1000;
 const isNetError=(e:unknown)=>e instanceof TypeError||(e instanceof Error&&e.name==='AuthRetryableFetchError');
 const cacheLocks=new Map<string,Promise<void>>();
 const cacheKey=(userKey:string,businessId:string)=>`${userKey}:${businessId}`;
@@ -29,7 +31,8 @@ const resultFromCache=(cache:AutoCache,offline:boolean,errors:string[]=[]):Offli
 async function saveOffline(userKey:string,businessId:string,cache:AutoCache,outbox:AutoCommand[],failed:AutoFailure[],error?:unknown):Promise<OfflineResult>{
  const saved={...cache,outbox,failed};
  await writeAutoCache(userKey,businessId,saved);
- return resultFromCache(saved,true,error?[error instanceof Error?error.message:'Automotive changes could not be synchronized.']:[]);
+ // Being offline is expected, not an error to show; real failures still are.
+ return resultFromCache(saved,true,error&&!isNetError(error)?[error instanceof Error?error.message:'Automotive changes could not be synchronized.']:[]);
 }
 
 /** Load the workspace, falling back to the on-device mirror when offline. */
@@ -80,20 +83,39 @@ export async function autoDrain(businessId:string,userKey:string):Promise<Offlin
    state:cached?.state??emptyAuto(),services:cached?.services??[],outbox:[],failed:cached?.failed??[],offline:false,hasLocalCopy:!!cached,errors:[]
   };
   let {state,services}=cached;
-  const outbox=[...cached.outbox],snapshot=[...cached.outbox],failed=[...(cached.failed??[])],errors:string[]=[];
+  const outbox=[...cached.outbox],snapshot=[...cached.outbox],failed=[...(cached.failed??[])],errors:string[]=[],waits={...(cached.waits??{})};let reachedServer=false;
   for(const command of snapshot){
    if(!outbox.some(c=>c.id===command.id))continue;
    let resolved=false;
    for(let attempt=0;attempt<2&&!resolved;attempt++){
     try{
      const result=await automotiveRequest(businessId,command);
-     state=result.state;services=result.services;resolved=true;
+     state=result.state;services=result.services;resolved=true;reachedServer=true;delete waits[command.id];
     }catch(e){
      if(e instanceof AutomotiveRequestError&&e.status===409&&attempt===0){
       try{const fresh=await automotiveRequest(businessId);state=fresh.state;services=fresh.services;continue}
       catch(refreshError){return saveOffline(userKey,businessId,cached,outbox,failed,refreshError)}
      }
-     if(e instanceof AutomotiveRequestError&&(e.status===400||e.status===409)){
+     // 425: a lead converted offline has not uploaded yet. Keep this command and
+     // every later one queued, in order, and retry once the lead is on the server.
+     // The wait is bounded: after LEAD_WAIT_MS it is set aside for review so it
+     // stops blocking the commands queued after it.
+     if(e instanceof AutomotiveRequestError&&e.status===425){
+      const since=waits[command.id]??=new Date().toISOString();
+      if(Date.now()-Date.parse(since)<LEAD_WAIT_MS){
+       const saved={...cached,outbox,failed,waits};
+       await writeAutoCache(userKey,businessId,saved);
+       return resultFromCache(saved,false);
+      }
+      delete waits[command.id];
+      failed.push({command,status:e.status,reason:'The lead never reached the server, so this conversion was not saved. Convert the lead again once it shows as synced.'});
+      errors.push(`${command.type}: the lead never reached the server.`);
+      resolved=true;
+      continue;
+     }
+     // 400/403/409 are final (invalid, not allowed, conflicting): set aside for review.
+     if(e instanceof AutomotiveRequestError&&(e.status===400||e.status===403||e.status===409)){
+      delete waits[command.id];
       failed.push({command,status:e.status,reason:e.message});
       errors.push(`${command.type}: ${e.message}`);
       resolved=true;
@@ -104,7 +126,10 @@ export async function autoDrain(businessId:string,userKey:string):Promise<Offlin
    }
    if(resolved)outbox.splice(outbox.findIndex(c=>c.id===command.id),1);
   }
-  const next={state,services,outbox,failed};
+  // Everything was set aside without a successful save: the local copy still
+  // shows those changes, so reload the server's state instead.
+  if(!reachedServer&&!outbox.length){try{const fresh=await automotiveRequest(businessId);state=fresh.state;services=fresh.services}catch{/* keep the local copy until the next load */}}
+  const next={state,services,outbox,failed,waits};
   await writeAutoCache(userKey,businessId,next);
   return {...resultFromCache(next,false),errors};
  });
