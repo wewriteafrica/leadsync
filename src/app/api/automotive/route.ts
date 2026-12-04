@@ -8,7 +8,7 @@ async function handle(request:Request){
  const token=request.headers.get('authorization')?.match(/^Bearer (.+)$/)?.[1];if(!token)return reply({error:'Sign in to continue.'},401);
  const businessId=new URL(request.url).searchParams.get('business');if(!businessId||! /^[0-9a-f-]{36}$/i.test(businessId))return reply({error:'Select a business.'},400);
  const options={auth:{persistSession:false,autoRefreshToken:false}};
- const auth=createClient(url,key,options);const {data:{user},error}=await auth.auth.getUser(token);if(error||!user)return reply({error:'Sign in again.'},401);
+ const auth=createClient(url,key,options);const {data:{user},error}=await auth.auth.getUser(token);if(error?.name==='AuthRetryableFetchError')return reply({error:'The server could not be reached. Check your connection and try again.'},503);if(error||!user)return reply({error:'Sign in again.'},401);
  const db=createClient(url,secret,options);
  const member=await db.from('business_members').select('role').eq('user_id',user.id).eq('business_id',businessId).maybeSingle();
  if(member.error)return reply({error:'Could not verify business access.'},503);if(!member.data)return reply({error:'No access to this business.'},403);

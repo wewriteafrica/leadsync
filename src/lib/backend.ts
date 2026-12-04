@@ -26,13 +26,29 @@ export async function sendAppointment(appt:Appointment){
  const {error}=await backend.from("appointments").upsert({id:appt.id,business_id:appt.business_id,customer_name:appt.customer_name,phone:appt.phone,service:appt.service,date_time:appt.date_time,status:appt.status,notes:appt.notes,lead_id:appt.lead_id??null,created_by:createdBy},{onConflict:"id"});
  if(error)throw error;
 }
-export async function sendEntry(entry:Entry){
+/** True when the server itself refused one record (database errors carry a code), not when it was unreachable. */
+export const isRefusal=(e:unknown)=>typeof e==="object"&&e!==null&&!!(e as {code?:string}).code;
+export const syncMessage=(e:unknown)=>{
+ const {code,message=""}=(e??{}) as {code?:string;message?:string};
+ if(code==="42501")return "You do not have permission to change this record.";
+ return !message||(!code&&/fetch|network/i.test(message))?"Server sync failed. Records remain on this device.":message;
+};
+/** Uploads a record. Resolves to the invoice number the server gave a sale. */
+export async function sendEntry(entry:Entry):Promise<number|null>{
  if(!backend)throw Error("Server is not connected; record remains on this device");
  const {data:{user}}=await backend.auth.getUser();if(!user)throw Error("Sign in again to sync your records");
  const createdBy=!entry.created_by||entry.created_by==="demo"?user.id:entry.created_by;
  const common={...(entry.vehicle?{vehicle:entry.vehicle}:{}),id:entry.id,business_id:entry.business_id,customer_name:entry.customer_name,phone:entry.phone,whatsapp_consent:!!entry.whatsapp_consent,whatsapp_consent_at:entry.whatsapp_consent?entry.whatsapp_consent_at??new Date().toISOString():null,created_by:createdBy};
  const payload: Record<string, unknown>=entry.kind==="lead"?{...common,lead_date:entry.date,source:entry.source,status:entry.status,notes:entry.notes}:{...common,purchase_date:entry.date,product_or_service:entry.product_or_service,customer_type:entry.customer_type,total_amount:entry.total_amount,amount_paid:entry.amount_paid,payment_status:entry.status,payment_method:entry.payment_method};
- const {error}=await backend.from(entry.kind==="lead"?"leads":"sales").upsert(payload,{onConflict:"id"});if(error){
+ // "*" rather than the column name, so saving still works before the invoice migration has run.
+ const table=entry.kind==="lead"?"leads":"sales";
+ // Edit first, then create. An upsert is checked against the "create" rule, which
+ // only accepts your own records, so an admin could never save a colleague's.
+ // The original author is kept on edits.
+ const edits={...payload};delete edits.id;delete edits.created_by;
+ let {data,error}=await backend.from(table).update(edits).eq("id",entry.id).select("*").maybeSingle();
+ if(!error&&!data)({data,error}=await backend.from(table).upsert(payload,{onConflict:"id"}).select("*").maybeSingle());
+ if(error){
   // The consent columns were added recently. A request that mentions them can
   // mean (a) the migration truly has not run, or (b) PostgREST is still using
   // a stale schema cache while the new columns load. Treat it as recoverable:
@@ -40,5 +56,6 @@ export async function sendEntry(entry:Entry){
   if(/whatsapp_consent/i.test(error.message))throw Error("A record could not sync yet because the WhatsApp consent columns are not ready on the server. If you have not run 202611260001_whatsapp_messaging.sql, run it now; otherwise Retry sync in a moment.");
   throw error;
  }
+ return (data as {invoice_number?:number|null}|null)?.invoice_number??null;
 }
 

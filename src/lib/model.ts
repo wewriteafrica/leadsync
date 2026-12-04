@@ -2,7 +2,7 @@ import { z } from "zod";
 export type Role = "platform_admin" | "client_admin" | "receptionist";
 export type Module = "leadsync" | "hms" | "automotive";
 export type Business = {id:string;name:string;currency:string;timezone:string;module:Module;phone?:string;address?:string};
-export type Entry = {vehicle?:import("./automotive/domain").Vehicle|null;id:string;business_id:string;customer_name:string;phone:string;date:string;kind:"lead"|"sale";source:string;status:string;notes:string;product_or_service:string;customer_type:"new"|"recurring";total_amount:number;amount_paid:number;payment_method:string;whatsapp_consent?:boolean;whatsapp_consent_at?:string;created_by:string;sync:"device"|"server"|"sheets"};
+export type Entry = {vehicle?:import("./automotive/domain").Vehicle|null;id:string;business_id:string;customer_name:string;phone:string;date:string;kind:"lead"|"sale";source:string;status:string;notes:string;product_or_service:string;customer_type:"new"|"recurring";total_amount:number;amount_paid:number;payment_method:string;invoice_number?:number|null;whatsapp_consent?:boolean;whatsapp_consent_at?:string;created_by:string;sync:"device"|"server"|"sheets"};
 export type Staff = {id:string;name:string;email:string;role:Role;businesses:string[];status:string};
 export type AppointmentStatus = "requested"|"confirmed"|"served"|"cancelled";
 export type Appointment = {id:string;business_id:string;customer_name:string;phone:string;service:string;date_time:string;status:AppointmentStatus;notes:string;created_by:string;lead_id?:string;sync:"device"|"server"};

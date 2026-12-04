@@ -3,7 +3,7 @@ import Link from "next/link";
 import {useEffect,useRef,useState,useCallback} from "react";
 import {Buildings,UploadSimple,Gear,Plus,WifiHigh,WifiSlash,List,ArrowUpRight,DotsThreeVertical,UserCircle,ChatCircleDots,CalendarCheck,ChartLine,Stethoscope,SquaresFour,Funnel,CurrencyCircleDollar,AddressBook,Car,Garage,UsersThree} from "@phosphor-icons/react";
 import {toast,Toaster} from "sonner";
-import {backend,fetchStore,sendEntry,sendAppointment,Access} from "@/lib/backend";
+import {backend,fetchStore,sendEntry,sendAppointment,isRefusal,syncMessage,Access} from "@/lib/backend";
 import {readStore,writeStore,readAccess,writeAccess} from "@/lib/storage";
 import {Store,Entry,Role,Business,blankEntry,Appointment} from "@/lib/model";
 const LAST_USER="leadsync:last-user";
@@ -38,7 +38,7 @@ const currentMonthRange=()=>{
 export function Application(){
  const [store,setStore]=useState<Store|null>(null),[access,setAccess]=useState<Access|null>(null),[redirecting,setRedirecting]=useState(false),[page,setPage]=useState("Overview"),[role,setRole]=useState<Role>("platform_admin"),[business,setBusiness]=useState("all"),[from,setFrom]=useState(()=>currentMonthRange().from),[to,setTo]=useState(()=>currentMonthRange().to),[online,setOnline]=useState(true),[mobile,setMobile]=useState(false),[editing,setEditing]=useState<Entry|null>(null),[signed,setSigned]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[syncing,setSyncing]=useState(false),[accountEmail,setAccountEmail]=useState(""),[notice,setNotice]=useState("");
  const [currentUserId,setCurrentUserId]=useState("");
- const key=useRef(""),latest=useRef<Store|null>(null),syncLock=useRef(false);
+ const key=useRef(""),latest=useRef<Store|null>(null),syncLock=useRef(false),syncPending=useRef(false);
  const commit=useCallback(async(s:Store)=>{const userId=key.current;await writeStore(userId,s);if(key.current!==userId)return;latest.current=s;setStore(s);},[]);
  const load=useCallback(async()=>{
   setLoading(true);setError("");
@@ -90,9 +90,13 @@ export function Application(){
   finally{setLoading(false)}
  },[commit]);
  useEffect(()=>{const timer=setTimeout(()=>{void load();setOnline(navigator.onLine)},0);const update=()=>setOnline(navigator.onLine);window.addEventListener("online",update);window.addEventListener("offline",update);return()=>{clearTimeout(timer);window.removeEventListener("online",update);window.removeEventListener("offline",update)}},[load]);
- const sync=useCallback(async()=>{if(!backend||!navigator.onLine||syncLock.current)return;syncLock.current=true;setSyncing(true);try{for(const item of latest.current?.entries.filter(e=>e.sync==="device")??[]){await sendEntry(item);const current=latest.current;if(current)await commit({...current,entries:current.entries.map(e=>e.id===item.id&&JSON.stringify(e)===JSON.stringify(item)?{...e,sync:"server"}:e)});}for(const item of latest.current?.appointments.filter(a=>a.sync==="device")??[]){await sendAppointment(item);const current=latest.current;if(current)await commit({...current,appointments:current.appointments.map(a=>a.id===item.id&&JSON.stringify(a)===JSON.stringify(item)?{...a,sync:"server"}:a)});}setError("");
+ const sync=useCallback(async()=>{if(!backend||!navigator.onLine)return;if(syncLock.current){syncPending.current=true;return;}syncLock.current=true;setSyncing(true);
+  // One refused record must not hold back the rest; losing the connection stops the run.
+  const refused:string[]=[],refusedEntries=new Map<string,string>(),refusedAppointments=new Map<string,string>();const attempt=async<T,>(name:string,send:()=>Promise<T>)=>{try{return {sent:true as const,value:await send()}}catch(e){if(!isRefusal(e))throw e;refused.push(`${name}: ${syncMessage(e)}`);return {sent:false as const}}};
+  let failed=false,failure:unknown;
+  try{do{syncPending.current=false;try{for(const item of latest.current?.entries.filter(e=>e.sync==="device")??[]){const snapshot=JSON.stringify(item);if(refusedEntries.get(item.id)===snapshot)continue;const result=await attempt(item.customer_name,()=>sendEntry(item));if(!result.sent){refusedEntries.set(item.id,snapshot);continue;}refusedEntries.delete(item.id);const invoice=result.value,current=latest.current;if(current)await commit({...current,entries:current.entries.map(e=>e.id!==item.id?e:{...e,...(invoice?{invoice_number:invoice}:{}),...(JSON.stringify(e)===snapshot?{sync:"server" as const}:{})})});}for(const item of latest.current?.appointments.filter(a=>a.sync==="device")??[]){const snapshot=JSON.stringify(item);if(refusedAppointments.get(item.id)===snapshot)continue;if(!(await attempt(item.customer_name,()=>sendAppointment(item))).sent){refusedAppointments.set(item.id,snapshot);continue;}refusedAppointments.delete(item.id);const current=latest.current;if(current)await commit({...current,appointments:current.appointments.map(a=>a.id===item.id&&JSON.stringify(a)===snapshot?{...a,sync:"server"}:a)});}failed=false;}catch(e){failed=true;failure=e;}}while(syncPending.current);if(failed)setError(syncMessage(failure));else{setError(refused.length?`${refused.length===1?"1 record was not accepted and stays":`${refused.length} records were not accepted and stay`} on this device. ${refused.slice(0,3).join(" ")}`:"");
   // Lead conversions queued offline wait for their lead; let them retry now.
-  window.dispatchEvent(new Event("leadsync:entries-synced"));}catch(e){setError(e instanceof Error?e.message:"Server sync failed. Records remain on this device.");}finally{syncLock.current=false;setSyncing(false)}},[commit]);
+  window.dispatchEvent(new Event("leadsync:entries-synced"));}}finally{syncLock.current=false;setSyncing(false)}},[commit]);
  // Coming back online pushes device records first, then pulls anything other
  // devices recorded meanwhile. The selected business is left untouched.
  const pull=useCallback(async()=>{
