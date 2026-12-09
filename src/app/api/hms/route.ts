@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 import { applyCommand, scopeClinic, type Actor, type ClinicState, type Command } from '@/lib/hms/domain';
+import { automatic } from '@/lib/server/sms';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 async function handle(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -21,7 +23,7 @@ async function handle(request: Request) {
   if (!membership.data) return reply({ error: 'You do not have an active clinic assignment.' }, 403);
   const member = membership.data;
   const actor: Actor = { id: user.id, name: member.display_name, role: member.role, doctorId: member.doctor_id ?? undefined };
-  const result = await db.from('hms_workspaces').select('state, revision').eq('id', member.clinic_id).single();
+  const result = await db.from('hms_workspaces').select('state, revision, business_id').eq('id', member.clinic_id).single();
   if (result.error || !result.data) return reply({ error: 'Clinic workspace could not be loaded.' }, 503);
   const state = result.data.state as ClinicState;
   if (actor.role === 'doctor' && !state.staff.some(s => s.id === actor.doctorId && s.role === 'doctor' && s.active)) return reply({ error: 'Your doctor profile is inactive or not linked to this clinic.' }, 403);
@@ -29,7 +31,9 @@ async function handle(request: Request) {
   const members = await db.from('business_members').select('*', { count: 'exact', head: true }).eq('user_id', user.id);
   const owner = await db.from('platform_admins').select('*', { count: 'exact', head: true }).eq('user_id', user.id);
   const hasLeadsync = (members.count ?? 0) > 0 || (owner.count ?? 0) > 0;
-  if (request.method === 'GET') return reply({ state: scopeClinic(state, actor), actor, hasLeadsync });
+  // The clinic's business, used for SMS. Doctors do not send messages.
+  const businessId = actor.role === 'doctor' ? null : (result.data.business_id as string | null);
+  if (request.method === 'GET') return reply({ state: scopeClinic(state, actor), actor, hasLeadsync, businessId });
   try {
     const raw = await request.text(); if (raw.length > 400000) return reply({ error: 'The request is too large.' }, 413);
     const command = JSON.parse(raw) as Command;
@@ -39,7 +43,12 @@ async function handle(request: Request) {
       if (saved.error) return reply({ error: 'The record could not be saved. Please retry.' }, 503);
       if (!saved.data) return reply({ error: 'Another staff member changed this workspace. Refresh and retry; your form is still open.' }, 409);
     }
-    return reply({ state: scopeClinic(next, actor), actor, hasLeadsync });
+    // A new or moved booking gets its SMS confirmation now, if the clinic turned them on.
+    // The booking is already saved, so an SMS problem never fails it.
+    if (next !== state && command.type === 'appointment.save' && result.data.business_id) {
+      try { await automatic(db, result.data.business_id, 'clinic', user.id); } catch { /* shown on the Messages page */ }
+    }
+    return reply({ state: scopeClinic(next, actor), actor, hasLeadsync, businessId });
   } catch (error) {
     return reply({ error: error instanceof Error ? error.message : 'Invalid request.' }, 400);
   }

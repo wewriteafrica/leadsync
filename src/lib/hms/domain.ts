@@ -75,10 +75,15 @@ export function resolvePayer(s: ClinicState, value: z.infer<typeof payerSchema>)
   if (['nhis', 'insurer'].includes(value.type) && !value.memberNumber.trim()) throw Error('Enter the membership or policy number.');
   return { ...value, providerId: ['company', 'insurer'].includes(value.type) ? value.providerId : '', providerName };
 }
-/** A doctor treats a patient once they share a visit or booking that was not cancelled or missed. */
-export const treats = (s: ClinicState, doctorId: string | undefined, patientId: string) => !!doctorId && (
-  s.visits.some(v => v.doctorId === doctorId && v.patientId === patientId && v.status !== 'cancelled') ||
-  s.appointments.some(a => a.doctorId === doctorId && a.patientId === patientId && !['cancelled', 'no_show'].includes(a.status)));
+/** Patients a doctor treats: they share a visit or booking that was not cancelled or missed. */
+export function treatedPatients(s: ClinicState, doctorId: string | undefined) {
+  const ids = new Set<string>();
+  if (!doctorId) return ids;
+  s.visits.forEach(v => { if (v.doctorId === doctorId && v.status !== 'cancelled') ids.add(v.patientId); });
+  s.appointments.forEach(a => { if (a.doctorId === doctorId && !['cancelled', 'no_show'].includes(a.status)) ids.add(a.patientId); });
+  return ids;
+}
+export const treats = (s: ClinicState, doctorId: string | undefined, patientId: string) => treatedPatients(s, doctorId).has(patientId);
 function resolveService(s:ClinicState,serviceId:string,previous?:{serviceId?:string;serviceName?:string}){
  if(previous?.serviceId===serviceId&&previous.serviceName)return previous.serviceName;
  const service=s.services?.find(v=>v.id===serviceId&&v.active);
@@ -198,8 +203,9 @@ export function scopeClinic(state: ClinicState, actor: Actor): ClinicState {
   const s = structuredClone(state);
   if (actor.role === 'doctor') {
     s.appointments = s.appointments.filter(a => a.doctorId === actor.doctorId);
+    const treatedPatientIds = treatedPatients(state, actor.doctorId);
     // Own visits, plus colleagues' visits for patients this doctor is treating.
-    s.visits = s.visits.filter(v => v.doctorId === actor.doctorId || treats(state, actor.doctorId, v.patientId));
+    s.visits = s.visits.filter(v => v.doctorId === actor.doctorId || treatedPatientIds.has(v.patientId));
     const ids = new Set([...s.appointments, ...s.visits].map(a => a.patientId)), doctors = new Set(s.visits.map(v => v.doctorId));
     s.patients = s.patients.filter(p => ids.has(p.id)); s.charges = [];
     s.staff = s.staff.filter(p => p.id === actor.doctorId || doctors.has(p.id)).map(p => p.id === actor.doctorId ? p : { ...p, phone: '', email: '' });
