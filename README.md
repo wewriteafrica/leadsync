@@ -66,3 +66,18 @@ Offline use needs a production build (`npm run build` then `npm start`): `next d
 The automotive workspace (customers, cars, conversions, check-in/check-out) also works offline. Automotive records already persist as an idempotent command ledger, so `src/lib/automotive/offline.ts` mirrors each business's state in IndexedDB, applies commands locally as an outbox, and replays them to the server when a connection returns (the server dedups by command id, and a revision conflict from another device is retried against the fresh state — only a command the server still refuses is dropped and reported). The Customers / Cars / Visits screens show how many offline changes are waiting and sync automatically on reconnect. Clinic / HMS remains server-only and says so instead of failing as an access denial. A device that has never opened a workspace online cannot edit it offline, because there is no local copy yet.
 
 CSV and XLSX imports require template column names, ISO dates, and a maximum of 1,000 rows / 5 MB. Correct all invalid rows before confirmation. File exports escape leading spreadsheet formula characters. Reimporting a file intentionally creates new records; transport retries preserve IDs. Live staff/profile management and Sheets integration remain connection work, not production-complete services.
+
+## SMS (mNotify)
+
+LeadSync, Automotive and Clinic businesses can send SMS through mNotify from the **Messages** page.
+
+1. Run `supabase/migrations/202612090001_sms.sql` once in the Supabase SQL editor.
+2. Add `MNOTIFY_API_KEY=` (from your mNotify dashboard) to `.env.local` on the server, then restart. Never put the key in the browser or in git.
+3. Register a sender name (up to 11 characters) in mNotify and wait for approval. An admin then enters it on the Messages page.
+4. Optionally turn on **automatic confirmations and next-day reminders** there.
+
+Rules:
+- Only people who agreed to WhatsApp updates (leads and sales `whatsapp_consent`; patients "WhatsApp: yes") can receive SMS. The server checks this again on every send.
+- Only Ghana numbers are sent. Staff send to one person; only admins send to groups. Clinic doctors do not send SMS.
+- Automatic messages are checked when staff open the app (at most hourly per device) and when a booking is saved. Each one is sent once, and a failed one is retried at the next check. They contain no clinical details.
+- Every send is logged with its mNotify campaign id and credits on the Messages page.

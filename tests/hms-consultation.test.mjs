@@ -59,6 +59,24 @@ test('colleagues\' visits are shared only while treating the patient', () => {
   s = run(s, 'visit.status', {id: 'v2', status: 'cancelled'});
   assert.deepEqual(scopeClinic(s, d2).visits.map(v => v.id), ['v2']);
 });
+test('colleague visits are not shared based on cancelled or missed appointments', () => {
+  const s = base();
+  s.visits = [
+    {id: 'booked-patient', patientId: 'p1', doctorId: 'd2', status: 'completed'},
+    {id: 'cancelled-patient', patientId: 'p2', doctorId: 'd2', status: 'completed'},
+    {id: 'missed-patient', patientId: 'p3', doctorId: 'd2', status: 'completed'},
+    {id: 'own-cancelled', patientId: 'p4', doctorId: 'd1', status: 'cancelled'},
+    {id: 'colleague-p4', patientId: 'p4', doctorId: 'd2', status: 'completed'},
+    {id: 'own-p5', patientId: 'p5', doctorId: 'd1', status: 'completed'},
+    {id: 'colleague-p5', patientId: 'p5', doctorId: 'd2', status: 'completed'}
+  ];
+  s.appointments = [
+    {id: 'a1', patientId: 'p1', doctorId: 'd1', status: 'booked'},
+    {id: 'a2', patientId: 'p2', doctorId: 'd1', status: 'cancelled'},
+    {id: 'a3', patientId: 'p3', doctorId: 'd1', status: 'no_show'}
+  ];
+  assert.deepEqual(scopeClinic(s, d1).visits.map(v => v.id), ['booked-patient', 'own-cancelled', 'own-p5', 'colleague-p5']);
+});
 test('reception never receives clinical details', () => {
   const s = run(record(start(), 'v1', d1), 'visit.addition', {id: 'v1', text: 'Later'}, d1);
   const v = scopeClinic(s, desk).visits[0];
