@@ -14,14 +14,14 @@ These SQL scripts have not been applied to a live database by this implementatio
 
 ## Workflow
 
-- Leads capture the person only: name, phone, source, status and notes. The car is added at Convert lead, where make, model and registration are required; matching customer phone numbers and registered cars are reused. Sync a device-only lead before converting. The original lead is retained, and the conversion ledger prevents duplicate conversion.
+- Leads capture the person only: name, phone, source, status and notes. The car is added at Convert lead, where make, model and registration are required; matching customer phone numbers and registered cars are reused. Sync a device-only lead before converting when possible; an offline conversion and later changes stay queued until its lead syncs. The original lead is retained, and the conversion ledger prevents duplicate conversion.
 - Add customers manually when there is no lead; add multiple cars under each customer. Registrations are unique within a tenant (case, spaces and hyphens ignored). A car cannot be reassigned to another customer through editing.
 - Cars → Check in, or Visits → Check car in: select an active service and arrival time. The input uses the device's local timezone; saved timestamps are UTC and displayed in the business timezone. Arrival cannot be in the future or overlap an earlier visit.
 - Visits → Mark Out → Confirm Out records server time. Double checkout is idempotent, and a car can have only one open visit. Completed visits preserve car, customer and service descriptions even after later edits.
 - Sales selects an existing customer/car and a tenant service. Payment stays in Sales; checking a car in or out never records a payment automatically. Car History shows visits and linked sales.
 - Automotive CSV/Excel templates include make, model and registration. Sales imports require an existing car and matching customer name/phone. Existing LeadSync/HMS behaviour remains separate.
 
-Customers, cars and visits need an online server connection. They use revision checks to reject conflicting updates rather than silently overwriting another staff member's work. On a conflict, use Refresh records in the open form and retry. Existing lead/sale device sync remains available.
+Customers, cars and visits are stored on the server when online; pending changes remain on the device where they were made and are not shared with other devices until synced. Sync uploads leads first, then Automotive changes, then sales that may reference those cars. Records use revision checks to reject conflicting updates rather than silently overwriting another staff member's work. On a conflict, use Refresh records in the open form and retry.
 
 ## Lookup data
 
